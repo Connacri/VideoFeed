@@ -1,0 +1,13 @@
+[package]
+name = "videofeed-domain"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+
+[dependencies.url]
+workspace = true

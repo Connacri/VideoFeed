@@ -1,0 +1,52 @@
+name: Android Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  android-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: android-actions/setup-android@v3
+      - name: Install NDK
+        run: sdkmanager "ndk;27.2.12479018"
+      - name: Install Rust Android linker helper
+        run: cargo install cargo-ndk --locked
+      - name: Build Rust core for Android
+        run: |
+          cargo ndk -t arm64-v8a \
+            -o apps/android/android/app/src/main/jniLibs \
+            build -p videofeed-core --release
+      - name: Build signed APK
+        working-directory: apps/android/android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > app/release.keystore
+          ./gradlew assembleRelease
+      - name: Prepare release
+        run: |
+          mkdir -p dist
+          cp apps/android/android/app/build/outputs/apk/release/*.apk dist/
+          cd dist
+          sha256sum *.apk > SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/*.apk
+            dist/SHA256SUMS.txt

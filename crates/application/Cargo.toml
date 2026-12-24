@@ -1,0 +1,10 @@
+[package]
+name = "videofeed-application"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+videofeed-domain = { path = "../domain" }
+serde.workspace = true
+thiserror.workspace = true
+uuid.workspace = true

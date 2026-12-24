@@ -1,0 +1,6 @@
+{
+  "project": "VideoFeed",
+  "kind": "starter-monorepo",
+  "files": 41,
+  "status": "scaffold; native bridge and device validation remain TODO"
+}

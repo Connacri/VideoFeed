@@ -1,0 +1,13 @@
+[package]
+name = "videofeed-core"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+videofeed-domain = { path = "../domain" }
+videofeed-application = { path = "../application" }
+videofeed-infrastructure = { path = "../infrastructure" }
+serde_json.workspace = true

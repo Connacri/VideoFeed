@@ -1,0 +1,4 @@
+-- Intentionally no privileged admin user or production source seeded here.
+-- Create the first admin through a trusted operator action after signup:
+-- update public.profiles set role = 'admin' where id = '<verified-auth-user-uuid>';
+-- Do not expose this operation to the mobile client.
