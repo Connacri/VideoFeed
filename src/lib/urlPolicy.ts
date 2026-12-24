@@ -159,21 +159,30 @@ function extractTiktokInfo(parsed: URL): {
 export function buildEmbedUrl(
   platform: Platform,
   sourceType: SourceType,
-  externalId: string
+  externalId: string,
+  appOrigin?: string
 ): string | null {
   if (!externalId) return null;
+
+  // YouTube requires a stable origin when its IFrame Player API is enabled.
+  // In Capacitor this is normally https://localhost, not the public website origin.
+  const originParam =
+    appOrigin && /^https:\/\/[a-z0-9.-]+(?::\\d+)?$/i.test(appOrigin)
+      ? `&origin=${encodeURIComponent(appOrigin)}`
+      : '';
+
   if (platform === 'youtube') {
     if (sourceType === 'video') {
-      return `https://www.youtube.com/embed/${encodeURIComponent(externalId)}?playsinline=1&enablejsapi=1&rel=0`;
+      return `https://www.youtube.com/embed/${encodeURIComponent(externalId)}?playsinline=1&enablejsapi=1&rel=0${originParam}`;
     }
     if (sourceType === 'playlist') {
-      return `https://www.youtube.com/embed/videoseries?list=${encodeURIComponent(externalId)}&playsinline=1&enablejsapi=1`;
+      return `https://www.youtube.com/embed/videoseries?list=${encodeURIComponent(externalId)}&playsinline=1&enablejsapi=1${originParam}`;
     }
     return null;
   }
   if (platform === 'tiktok') {
     if (sourceType === 'video') {
-      return `https://www.tiktok.com/player/v1/${encodeURIComponent(externalId)}?controls=1`;
+      return `https://www.tiktok.com/player/v1/${encodeURIComponent(externalId)}?controls=1&autoplay=0`;
     }
     return null;
   }
