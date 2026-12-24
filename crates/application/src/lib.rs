@@ -30,10 +30,8 @@ pub fn validate_watch_progress(cmd: &RecordWatchCommand) -> Result<(), &'static 
     if cmd.progress_seconds.unwrap_or(0) < 0 || cmd.duration_seconds.unwrap_or(0) < 0 {
         return Err("progress and duration must be non-negative");
     }
-    if let (Some(p), Some(d)) = (cmd.progress_seconds, cmd.duration_seconds) {
-        if d > 0 && p > d {
-            return Err("progress cannot exceed duration");
-        }
+    if cmd.progress_seconds.zip(cmd.duration_seconds).is_some_and(|(p, d)| d > 0 && p > d) {
+        return Err("progress cannot exceed duration");
     }
     Ok(())
 }
