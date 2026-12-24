@@ -85,4 +85,65 @@ if (!gradle.includes('signingConfig signingConfigs.release')) {
 }
 
 fs.writeFileSync(gradlePath, gradle, 'utf8');
+
+// 3. Configure the generated Android WebView for embedded YouTube/TikTok players.
+const javaRoot = path.resolve('android/app/src/main/java');
+function findMainActivity(directory) {
+  if (!fs.existsSync(directory)) return null;
+  for (const entry of fs.readdirSync(directory, {withFileTypes: true})) {
+    const fullPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      const found = findMainActivity(fullPath);
+      if (found) return found;
+    } else if (entry.name === 'MainActivity.java') {
+      return fullPath;
+    }
+  }
+  return null;
+}
+
+const mainActivityPath = findMainActivity(javaRoot);
+if (!mainActivityPath) {
+  throw new Error('MainActivity.java not found in generated Capacitor Android project');
+}
+let mainActivity = fs.readFileSync(mainActivityPath, 'utf8');
+if (!mainActivity.includes('setMediaPlaybackRequiresUserGesture(false)')) {
+  const packageEnd = mainActivity.indexOf(';');
+  if (packageEnd === -1 || !mainActivity.includes('extends BridgeActivity')) {
+    throw new Error('Unexpected generated MainActivity.java structure');
+  }
+
+  const imports = [
+    'import android.os.Bundle;',
+    'import android.webkit.CookieManager;',
+    'import android.webkit.WebSettings;',
+    'import android.webkit.WebView;',
+  ];
+  for (const importLine of imports) {
+    if (!mainActivity.includes(importLine)) {
+      mainActivity = mainActivity.slice(0, packageEnd + 1) + '\\n' + importLine + mainActivity.slice(packageEnd + 1);
+    }
+  }
+
+  const setup = `
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        WebView webView = bridge.getWebView();
+        if (webView != null) {
+            WebSettings settings = webView.getSettings();
+            settings.setJavaScriptEnabled(true);
+            settings.setDomStorageEnabled(true);
+            settings.setMediaPlaybackRequiresUserGesture(false);
+            CookieManager cookies = CookieManager.getInstance();
+            cookies.setAcceptCookie(true);
+            cookies.setAcceptThirdPartyCookies(webView, true);
+        }
+    }
+`;
+  const classEnd = mainActivity.lastIndexOf('}');
+  mainActivity = mainActivity.slice(0, classEnd) + setup + '\\n' + mainActivity.slice(classEnd);
+  fs.writeFileSync(mainActivityPath, mainActivity, 'utf8');
+}
+
 console.log(`Configured Capacitor Android project: versionName=${rawVersion}, versionCode=${versionCode}`);
