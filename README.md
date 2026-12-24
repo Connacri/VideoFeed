@@ -6,6 +6,14 @@ Monorepo de démarrage pour un lecteur Android administré de contenus YouTube e
 
 Ce dépôt est un **starter technique structuré**, pas une application déjà validée sur appareil ni une intégration fournisseur certifiée. Les points marqués `TODO` doivent être terminés et testés avant production, notamment le raccordement du TurboModule Kotlin/JNI, les lecteurs WebView et la configuration Supabase réelle.
 
+### État exact des cibles Android
+
+- Le workflow `Release Website & Android APK` construit actuellement le site Vite puis l'empaquette dans un conteneur **Capacitor Android**. Il ne compile pas le dossier React Native `apps/android`.
+- `apps/android` contient une base de code React Native indépendante. La CI vérifie son TypeScript et ses tests unitaires, mais aucun projet Gradle React Native complet n'est encore versionné.
+- Le TurboModule `NativeVideoCore` est une spécification Codegen uniquement. L'implémentation Kotlin, l'enregistrement du module, le chargement de la bibliothèque Rust et le pont JNI restent à réaliser et à valider sur appareil.
+- Un APK Capacitor signé ne doit donc pas être présenté comme une version native React Native/Rust.
+
+
 ## Architecture
 
 - `apps/android`: React Native / TypeScript, navigation et UI.
