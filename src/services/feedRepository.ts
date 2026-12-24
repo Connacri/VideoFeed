@@ -38,6 +38,17 @@ export async function loadCurrentProfile(): Promise<UserProfile | null> {
   } = await supabase.auth.getUser();
   if (!user) return null;
 
+  const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
+  const metaName =
+    (typeof meta.display_name === 'string' && meta.display_name.trim()) ||
+    (typeof meta.full_name === 'string' && meta.full_name.trim()) ||
+    (typeof meta.name === 'string' && meta.name.trim()) ||
+    null;
+  const metaAvatar =
+    (typeof meta.avatar_url === 'string' && meta.avatar_url.trim()) ||
+    (typeof meta.picture === 'string' && meta.picture.trim()) ||
+    null;
+
   const {data, error} = await supabase
     .from('profiles')
     .select('id,display_name,role,is_active')
@@ -48,7 +59,8 @@ export async function loadCurrentProfile(): Promise<UserProfile | null> {
     return {
       id: user.id,
       email: user.email ?? '',
-      display_name: null,
+      display_name: metaName,
+      avatar_url: metaAvatar,
       role: 'user',
       is_active: true,
     };
@@ -57,7 +69,8 @@ export async function loadCurrentProfile(): Promise<UserProfile | null> {
   return {
     id: data.id as string,
     email: user.email ?? '',
-    display_name: (data.display_name as string | null) ?? null,
+    display_name: ((data.display_name as string | null) || metaName) ?? null,
+    avatar_url: metaAvatar,
     role: data.role === 'admin' ? 'admin' : 'user',
     is_active: Boolean(data.is_active),
   };
@@ -111,11 +124,10 @@ export async function addSourceAndItem(params: {
   userId: string;
 }): Promise<{source: FeedSource; item: FeedItem; limitationNote: string | null}> {
   const normalized = normalizeSourceUrl(params.url);
-  const existingSources = localStore.getSources();
+  const existingSources = await loadSources();
   const cleanTitle = params.title?.trim() || null;
 
   if (
-    !supabase &&
     existingSources.some(
       s => s.source_url.toLowerCase() === normalized.canonical_url.toLowerCase()
     )
@@ -205,7 +217,13 @@ export async function addSourceAndItem(params: {
     .select('id,source_id,platform,external_id,canonical_url,title,thumbnail_url,position,is_active')
     .single();
 
-  if (itemError) throw itemError;
+  if (itemError) {
+    await supabase.from('feed_sources').delete().eq('id', source.id);
+    if (itemError.code === '23505') {
+      throw new Error('Ce contenu est déjà présent dans le flux.');
+    }
+    throw itemError;
+  }
 
   const item: FeedItem = {
     ...(insertedItem as Omit<FeedItem, 'source_type'>),
@@ -253,7 +271,7 @@ export async function deleteSource(sourceId: string): Promise<void> {
 }
 
 export async function moveSourceOrder(sourceId: string, direction: 'up' | 'down'): Promise<void> {
-  const ordered = [...localStore.getSources()].sort((a, b) => a.sort_order - b.sort_order);
+  const ordered = await loadSources();
   const index = ordered.findIndex(s => s.id === sourceId);
   const targetIndex = direction === 'up' ? index - 1 : index + 1;
   if (index < 0 || targetIndex < 0 || targetIndex >= ordered.length) return;
@@ -280,10 +298,14 @@ export async function moveSourceOrder(sourceId: string, direction: 'up' | 'down'
     return;
   }
 
-  await supabase.from('feed_sources').update({sort_order: targetIndex}).eq('id', current.id);
-  await supabase.from('feed_sources').update({sort_order: index}).eq('id', neighbor.id);
-  await supabase.from('feed_items').update({position: targetIndex}).eq('source_id', current.id);
-  await supabase.from('feed_items').update({position: index}).eq('source_id', neighbor.id);
+  const results = await Promise.all([
+    supabase.from('feed_sources').update({sort_order: targetIndex}).eq('id', current.id),
+    supabase.from('feed_sources').update({sort_order: index}).eq('id', neighbor.id),
+    supabase.from('feed_items').update({position: targetIndex}).eq('source_id', current.id),
+    supabase.from('feed_items').update({position: index}).eq('source_id', neighbor.id),
+  ]);
+  const failed = results.find(r => r.error);
+  if (failed?.error) throw failed.error;
 }
 
 export async function loadMyHistory(userId: string, limit = 100): Promise<WatchEvent[]> {

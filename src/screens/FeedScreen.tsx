@@ -1,11 +1,18 @@
-import {type FormEvent, useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {
+  ChevronDownIcon,
+  ChevronUpIcon,
+  CloseIcon,
+  PlusIcon,
+  SearchIcon,
+} from '../components/Icons';
 import {VideoCard} from '../components/VideoCard';
-import {PlusIcon} from '../components/Icons';
-import type {FeedItem} from '../types/feed';
+import type {FeedItem, WatchEvent} from '../types/feed';
 
 interface FeedScreenProps {
   items: FeedItem[];
   favoriteIds: Set<string>;
+  history: WatchEvent[];
   loading: boolean;
   error: string | null;
   canManageSources: boolean;
@@ -13,13 +20,14 @@ interface FeedScreenProps {
   onClearFocusItem: () => void;
   onToggleFavorite: (item: FeedItem) => void;
   onRecordWatch: (item: FeedItem, completed?: boolean) => void;
-  onQuickAddUrl: (url: string, title?: string) => Promise<void>;
+  onOpenAddModal: () => void;
   onRefresh: () => void;
 }
 
 export function FeedScreen({
   items,
   favoriteIds,
+  history,
   loading,
   error,
   canManageSources,
@@ -27,197 +35,296 @@ export function FeedScreen({
   onClearFocusItem,
   onToggleFavorite,
   onRecordWatch,
-  onQuickAddUrl,
+  onOpenAddModal,
   onRefresh,
 }: FeedScreenProps) {
+  const [feedMode, setFeedMode] = useState<'foryou' | 'following'>('foryou');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
-  const [quickUrl, setQuickUrl] = useState('');
-  const [quickTitle, setQuickTitle] = useState('');
-  const [quickError, setQuickError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const recordedIdsRef = useRef<Set<string>>(new Set());
 
-  // Clamp active index if feed list shrinks.
+  const watchStats = useMemo(() => {
+    const counts = new Map<string, number>();
+    const completed = new Set<string>();
+    for (const ev of history) {
+      counts.set(ev.feed_item_id, (counts.get(ev.feed_item_id) ?? 0) + 1);
+      if (ev.completed) completed.add(ev.feed_item_id);
+    }
+    return {counts, completed};
+  }, [history]);
+
+  const visibleItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return items.filter(item => {
+      if (feedMode === 'following' && !favoriteIds.has(item.id)) return false;
+      if (!q) return true;
+      return (
+        (item.title ?? '').toLowerCase().includes(q) ||
+        item.platform.toLowerCase().includes(q) ||
+        item.canonical_url.toLowerCase().includes(q)
+      );
+    });
+  }, [items, feedMode, favoriteIds, searchQuery]);
+
+  const scrollToIndex = useCallback(
+    (nextIndex: number) => {
+      const bounded = Math.max(0, Math.min(nextIndex, Math.max(visibleItems.length - 1, 0)));
+      setActiveIndex(bounded);
+      const container = containerRef.current;
+      if (!container) return;
+      container.scrollTo({top: bounded * container.clientHeight, behavior: 'smooth'});
+    },
+    [visibleItems.length]
+  );
+
+  // Reset scroll when switching mode or filtering.
   useEffect(() => {
-    if (items.length === 0) {
+    setActiveIndex(0);
+    if (containerRef.current) {
+      containerRef.current.scrollTo({top: 0});
+    }
+  }, [feedMode, searchQuery]);
+
+  // Clamp active index if list shrinks.
+  useEffect(() => {
+    if (visibleItems.length === 0) {
       setActiveIndex(0);
       return;
     }
-    if (activeIndex >= items.length) {
-      setActiveIndex(items.length - 1);
+    if (activeIndex >= visibleItems.length) {
+      setActiveIndex(visibleItems.length - 1);
     }
-  }, [items.length, activeIndex]);
+  }, [visibleItems.length, activeIndex]);
 
-  // Jump to requested item (from History or Favorites).
+  // Jump to item requested from History / Favorites / Profile.
   useEffect(() => {
     if (!initialFocusItemId || items.length === 0) return;
-    const foundIndex = items.findIndex(item => item.id === initialFocusItemId);
-    if (foundIndex >= 0) {
-      setActiveIndex(foundIndex);
-      const container = containerRef.current;
-      if (container) {
-        container.scrollTo({top: foundIndex * container.clientHeight, behavior: 'smooth'});
-      }
+    setFeedMode('foryou');
+    setSearchQuery('');
+    const idx = items.findIndex(i => i.id === initialFocusItemId);
+    if (idx >= 0) {
+      setActiveIndex(idx);
+      window.setTimeout(() => {
+        const container = containerRef.current;
+        if (container) {
+          container.scrollTo({top: idx * container.clientHeight, behavior: 'smooth'});
+        }
+      }, 40);
     }
     onClearFocusItem();
   }, [initialFocusItemId, items, onClearFocusItem]);
 
-  // Record a lightweight "started" watch event when a new card becomes active.
+  // Automatically record a watch-start event once per session when active item changes.
   useEffect(() => {
-    const activeItem = items[activeIndex];
+    const activeItem = visibleItems[activeIndex];
     if (!activeItem) return;
     if (recordedIdsRef.current.has(activeItem.id)) return;
     recordedIdsRef.current.add(activeItem.id);
     onRecordWatch(activeItem, false);
-  }, [activeIndex, items, onRecordWatch]);
+  }, [activeIndex, visibleItems, onRecordWatch]);
 
-  // Keyboard navigation between feed cards.
+  // Keyboard navigation mirroring TikTok Web.
   useEffect(() => {
-    if (items.length <= 1) return;
+    if (visibleItems.length <= 1) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
 
       if (event.key === 'ArrowDown' || event.key === 'j') {
         event.preventDefault();
-        scrollToIndex(Math.min(activeIndex + 1, items.length - 1));
+        scrollToIndex(activeIndex + 1);
       } else if (event.key === 'ArrowUp' || event.key === 'k') {
         event.preventDefault();
-        scrollToIndex(Math.max(activeIndex - 1, 0));
+        scrollToIndex(activeIndex - 1);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeIndex, items.length]);
-
-  function scrollToIndex(nextIndex: number) {
-    setActiveIndex(nextIndex);
-    const container = containerRef.current;
-    if (!container) return;
-    container.scrollTo({top: nextIndex * container.clientHeight, behavior: 'smooth'});
-  }
+  }, [activeIndex, visibleItems.length, scrollToIndex]);
 
   function handleScroll() {
     const container = containerRef.current;
     if (!container || container.clientHeight === 0) return;
     const nextIndex = Math.round(container.scrollTop / container.clientHeight);
-    const bounded = Math.max(0, Math.min(nextIndex, items.length - 1));
+    const bounded = Math.max(0, Math.min(nextIndex, visibleItems.length - 1));
     if (bounded !== activeIndex) {
       setActiveIndex(bounded);
     }
   }
 
-  async function handleQuickSubmit(event: FormEvent) {
-    event.preventDefault();
-    setQuickError(null);
-    setSubmitting(true);
-    try {
-      await onQuickAddUrl(quickUrl, quickTitle);
-      setQuickUrl('');
-      setQuickTitle('');
-    } catch (err) {
-      setQuickError(err instanceof Error ? err.message : 'URL invalide.');
-    } finally {
-      setSubmitting(false);
-    }
-  }
+  return (
+    <div className="relative h-full w-full overflow-hidden bg-black">
+      {/* Floating transparent TikTok top bar: Abonnements | Pour toi + Search */}
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between bg-gradient-to-b from-black/75 via-black/30 to-transparent px-4 pt-3 pb-6 sm:px-6">
+        <div className="w-10 shrink-0" aria-hidden="true" />
 
-  if (loading) {
-    return (
-      <div className="flex h-full items-center justify-center bg-neutral-950 text-sm text-zinc-400">
-        Chargement du flux…
-      </div>
-    );
-  }
+        {searchOpen ? (
+          <div className="pointer-events-auto flex w-full max-w-sm items-center gap-2 rounded-full bg-zinc-900/90 px-3.5 py-1.5 backdrop-blur-md">
+            <SearchIcon className="h-4 w-4 shrink-0 text-zinc-400" />
+            <input
+              type="search"
+              autoFocus
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              placeholder="Rechercher une vidéo…"
+              className="w-full bg-transparent text-sm text-white placeholder:text-zinc-400 focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setSearchOpen(false);
+              }}
+              aria-label="Fermer la recherche"
+              className="text-zinc-400 hover:text-white"
+            >
+              <CloseIcon className="h-4 w-4" />
+            </button>
+          </div>
+        ) : (
+          <div className="pointer-events-auto flex items-center gap-5">
+            <button
+              type="button"
+              onClick={() => setFeedMode('following')}
+              className={`relative whitespace-nowrap pb-1.5 text-[15px] transition ${
+                feedMode === 'following'
+                  ? 'font-bold text-white'
+                  : 'font-semibold text-white/60 hover:text-white/90'
+              }`}
+            >
+              Abonnements
+              {feedMode === 'following' ? (
+                <span className="absolute right-3 bottom-0 left-3 h-[2.5px] rounded-full bg-white" />
+              ) : null}
+            </button>
+            <span className="h-3 w-px bg-white/25" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => setFeedMode('foryou')}
+              className={`relative whitespace-nowrap pb-1.5 text-[15px] transition ${
+                feedMode === 'foryou'
+                  ? 'font-bold text-white'
+                  : 'font-semibold text-white/60 hover:text-white/90'
+              }`}
+            >
+              Pour toi
+              {feedMode === 'foryou' ? (
+                <span className="absolute right-2 bottom-0 left-2 h-[2.5px] rounded-full bg-white" />
+              ) : null}
+            </button>
+          </div>
+        )}
 
-  if (error) {
-    return (
-      <div className="flex h-full flex-col items-center justify-center gap-4 bg-neutral-950 px-6 text-center">
-        <p className="text-sm text-rose-400">{error}</p>
         <button
           type="button"
-          onClick={onRefresh}
-          className="rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2 text-sm text-white transition hover:bg-zinc-800"
+          onClick={() => setSearchOpen(prev => !prev)}
+          aria-label="Rechercher"
+          className="pointer-events-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition hover:bg-white/10"
         >
-          Réessayer
+          <SearchIcon className="h-5 w-5" />
         </button>
-      </div>
-    );
-  }
+      </header>
 
-  if (items.length === 0) {
-    return (
-      <div className="flex h-full items-center justify-center overflow-y-auto bg-neutral-950 px-6 py-10">
-        <div className="w-full max-w-lg rounded-xl border border-zinc-800 bg-zinc-900/60 p-6">
-          <h1 className="text-xl font-semibold text-white">Aucun contenu dans le flux</h1>
-          <p className="mt-2 text-sm leading-relaxed text-zinc-400">
-            Ajoutez une URL YouTube (vidéo, Short ou playlist) ou TikTok (vidéo) pour démarrer la
-            lecture via les lecteurs officiels.
+      {/* Desktop TikTok Web vertical navigation arrows */}
+      {visibleItems.length > 1 ? (
+        <div className="hidden lg:flex lg:flex-col lg:gap-3 lg:fixed lg:right-6 lg:top-1/2 lg:z-30 lg:-translate-y-1/2">
+          <button
+            type="button"
+            disabled={activeIndex <= 0}
+            onClick={() => scrollToIndex(activeIndex - 1)}
+            aria-label="Vidéo précédente"
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-zinc-900/90 text-white transition hover:bg-zinc-800 disabled:opacity-30"
+          >
+            <ChevronUpIcon className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            disabled={activeIndex >= visibleItems.length - 1}
+            onClick={() => scrollToIndex(activeIndex + 1)}
+            aria-label="Vidéo suivante"
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-zinc-900/90 text-white transition hover:bg-zinc-800 disabled:opacity-30"
+          >
+            <ChevronDownIcon className="h-5 w-5" />
+          </button>
+        </div>
+      ) : null}
+
+      {loading ? (
+        <div className="flex h-full items-center justify-center text-sm text-zinc-400">
+          Chargement du flux…
+        </div>
+      ) : error ? (
+        <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
+          <p className="text-sm text-[#FE2C55]">{error}</p>
+          <button
+            type="button"
+            onClick={onRefresh}
+            className="min-h-[44px] rounded-lg bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-zinc-800"
+          >
+            Réessayer
+          </button>
+        </div>
+      ) : visibleItems.length === 0 ? (
+        <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
+          <h1 className="text-xl font-bold text-white">
+            {feedMode === 'following'
+              ? 'Aucun favori pour le moment'
+              : searchQuery.trim()
+                ? 'Aucun résultat'
+                : 'Votre flux est vide'}
+          </h1>
+          <p className="max-w-sm text-sm leading-relaxed text-zinc-400">
+            {feedMode === 'following'
+              ? 'Appuyez sur le cœur dans l’onglet Pour toi pour retrouver vos vidéos favorites ici.'
+              : searchQuery.trim()
+                ? 'Essayez un autre mot-clé ou effacez la recherche.'
+                : 'Ajoutez une vidéo YouTube ou TikTok officielle pour démarrer votre flux vertical.'}
           </p>
-
-          {canManageSources ? (
-            <form onSubmit={handleQuickSubmit} className="mt-5 flex flex-col gap-3">
-              <input
-                type="url"
-                required
-                value={quickUrl}
-                onChange={e => setQuickUrl(e.target.value)}
-                placeholder="https://www.youtube.com/watch?v=... ou https://www.tiktok.com/@.../video/..."
-                className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:border-zinc-400 focus:outline-none"
-              />
-              <input
-                type="text"
-                value={quickTitle}
-                onChange={e => setQuickTitle(e.target.value)}
-                placeholder="Titre (facultatif)"
-                className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:border-zinc-400 focus:outline-none"
-              />
-              {quickError ? <p className="text-xs text-rose-400">{quickError}</p> : null}
-              <button
-                type="submit"
-                disabled={submitting}
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-medium text-zinc-950 transition hover:bg-zinc-200 disabled:opacity-50"
-              >
-                <PlusIcon className="h-4 w-4" />
-                {submitting ? 'Ajout en cours…' : 'Ajouter au flux'}
-              </button>
-            </form>
-          ) : (
-            <p className="mt-4 text-xs text-zinc-500">
-              Seuls les administrateurs peuvent ajouter de nouvelles sources.
-            </p>
-          )}
+          {feedMode === 'foryou' && !searchQuery.trim() && canManageSources ? (
+            <button
+              type="button"
+              onClick={onOpenAddModal}
+              className="mt-1 inline-flex min-h-[48px] items-center gap-2 rounded-lg bg-[#FE2C55] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#e5264c]"
+            >
+              <PlusIcon className="h-4 w-4" />
+              <span>Ajouter une vidéo</span>
+            </button>
+          ) : null}
+          {feedMode === 'following' ? (
+            <button
+              type="button"
+              onClick={() => setFeedMode('foryou')}
+              className="mt-1 min-h-[44px] rounded-lg bg-white px-5 py-2.5 text-sm font-semibold text-black transition hover:bg-zinc-200"
+            >
+              Explorer Pour toi
+            </button>
+          ) : null}
         </div>
-      </div>
-    );
-  }
-
-  return (
-    <div
-      ref={containerRef}
-      onScroll={handleScroll}
-      className="feed-snap h-full w-full overflow-y-auto bg-black"
-    >
-      {items.map((item, idx) => (
-        <div key={item.id} className="h-full w-full">
-          <VideoCard
-            item={item}
-            isActive={idx === activeIndex}
-            isFavorite={favoriteIds.has(item.id)}
-            index={idx}
-            total={items.length}
-            onToggleFavorite={onToggleFavorite}
-            onRecordWatch={onRecordWatch}
-            onActivate={() => scrollToIndex(idx)}
-            onNavigate={direction => {
-              const target = direction === 'next' ? idx + 1 : idx - 1;
-              scrollToIndex(Math.max(0, Math.min(target, items.length - 1)));
-            }}
-          />
+      ) : (
+        <div
+          ref={containerRef}
+          onScroll={handleScroll}
+          className="feed-snap h-full w-full overflow-y-auto bg-black"
+        >
+          {visibleItems.map((item, idx) => (
+            <div key={item.id} className="h-full w-full">
+              <VideoCard
+                item={item}
+                isActive={idx === activeIndex}
+                isFavorite={favoriteIds.has(item.id)}
+                isWatched={watchStats.completed.has(item.id)}
+                watchCount={watchStats.counts.get(item.id) ?? 0}
+                onToggleFavorite={onToggleFavorite}
+                onRecordWatch={onRecordWatch}
+                onActivate={() => scrollToIndex(idx)}
+              />
+            </div>
+          ))}
         </div>
-      ))}
+      )}
     </div>
   );
 }

@@ -20,12 +20,12 @@ export function HistoryScreen({
   const [confirmClear, setConfirmClear] = useState(false);
 
   return (
-    <div className="mx-auto flex h-full w-full max-w-3xl flex-col overflow-y-auto px-4 py-6 sm:px-6">
+    <div className="mx-auto flex h-full w-full max-w-4xl flex-col overflow-y-auto bg-black px-4 py-6 sm:px-6">
       <div className="mb-6 flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold text-white">Historique</h1>
-          <p className="mt-1 text-xs text-zinc-400">
-            {events.length} {events.length > 1 ? 'lectures enregistrées' : 'lecture enregistrée'}
+          <h1 className="text-xl font-bold text-white">Historique</h1>
+          <p className="mt-1 text-xs text-zinc-400 tabular-nums">
+            {events.length} {events.length > 1 ? 'vidéos regardées' : 'vidéo regardée'}
           </p>
         </div>
 
@@ -38,14 +38,14 @@ export function HistoryScreen({
                   onClearAll();
                   setConfirmClear(false);
                 }}
-                className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-rose-500"
+                className="min-h-[38px] rounded-lg bg-[#FE2C55] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#e5264c]"
               >
                 Confirmer
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmClear(false)}
-                className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-300 transition hover:bg-zinc-800"
+                className="min-h-[38px] rounded-lg bg-zinc-900 px-3.5 py-1.5 text-xs font-medium text-zinc-200 transition hover:bg-zinc-800"
               >
                 Annuler
               </button>
@@ -54,7 +54,7 @@ export function HistoryScreen({
             <button
               type="button"
               onClick={() => setConfirmClear(true)}
-              className="rounded-lg border border-zinc-800 px-3 py-1.5 text-xs text-zinc-300 transition hover:border-zinc-600 hover:text-white"
+              className="min-h-[38px] rounded-lg border border-zinc-800 px-3.5 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-600 hover:text-white"
             >
               Tout effacer
             </button>
@@ -63,11 +63,14 @@ export function HistoryScreen({
       </div>
 
       {events.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-10 text-center text-sm text-zinc-400">
-          Aucun historique pour le moment.
+        <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-zinc-900 bg-zinc-950 p-10 text-center">
+          <p className="text-sm font-medium text-zinc-300">Aucun historique</p>
+          <p className="mt-1 text-xs text-zinc-500">
+            Les vidéos que vous regardez apparaîtront ici automatiquement.
+          </p>
         </div>
       ) : (
-        <ul className="divide-y divide-zinc-800/80 rounded-xl border border-zinc-800/80 bg-zinc-900/40">
+        <ul className="divide-y divide-zinc-900">
           {events.map(event => {
             const item = itemsById.get(event.feed_item_id);
             const dateLabel = new Date(event.occurred_at).toLocaleString('fr-FR', {
@@ -76,48 +79,58 @@ export function HistoryScreen({
             });
 
             return (
-              <li key={event.event_id} className="flex items-center justify-between gap-4 p-4">
+              <li key={event.event_id} className="flex items-center gap-3.5 py-3.5">
                 <button
                   type="button"
                   disabled={!item || !item.is_active}
                   onClick={() => onOpenItem(event.feed_item_id)}
-                  className="min-w-0 flex-1 text-left disabled:cursor-not-allowed disabled:opacity-60"
+                  className="flex min-w-0 flex-1 items-center gap-3.5 text-left disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <div className="flex items-center gap-2 text-xs text-zinc-400">
-                    <span className="font-semibold uppercase text-zinc-300">
-                      {item ? (item.platform === 'youtube' ? 'YouTube' : 'TikTok') : 'Source'}
-                    </span>
-                    <span>·</span>
-                    <span>{dateLabel}</span>
-                    {event.completed ? (
-                      <>
-                        <span>·</span>
-                        <span className="text-emerald-400">Vu</span>
-                      </>
-                    ) : null}
-                    {event.sync_state === 'pending' ? (
-                      <>
-                        <span>·</span>
-                        <span className="text-amber-400">En attente</span>
-                      </>
-                    ) : null}
+                  <div className="relative aspect-[9/12] w-14 shrink-0 overflow-hidden rounded-lg bg-zinc-900">
+                    {item?.thumbnail_url ? (
+                      <img
+                        src={item.thumbnail_url}
+                        alt={item.title ?? item.external_id}
+                        referrerPolicy="no-referrer"
+                        className="h-full w-full object-cover"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-[10px] font-bold text-zinc-500">
+                        {item ? (item.platform === 'youtube' ? 'YT' : 'TT') : '—'}
+                      </div>
+                    )}
                   </div>
-                  <p className="mt-1 truncate text-sm font-medium text-white">
-                    {item ? (item.title ?? item.canonical_url) : 'Contenu indisponible ou retiré'}
-                  </p>
-                  {event.progress_seconds !== null ? (
-                    <p className="mt-0.5 text-xs text-zinc-500">
-                      Progression : {event.progress_seconds}s
-                      {event.duration_seconds ? ` / ${event.duration_seconds}s` : ''}
+
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-white">
+                      {item ? (item.title ?? item.canonical_url) : 'Contenu retiré'}
                     </p>
-                  ) : null}
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-zinc-400">
+                      <span>{item ? (item.platform === 'youtube' ? 'YouTube' : 'TikTok') : 'Source'}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{dateLabel}</span>
+                      {event.completed ? (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="text-[#25F4EE]">Vu</span>
+                        </>
+                      ) : null}
+                      {event.sync_state === 'pending' ? (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="text-amber-400">Synchronisation en attente</span>
+                        </>
+                      ) : null}
+                    </div>
+                  </div>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => onDeleteEvent(event.event_id)}
                   aria-label="Supprimer cette entrée"
-                  className="rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-800 hover:text-rose-400"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-zinc-500 transition hover:bg-zinc-900 hover:text-[#FE2C55]"
                 >
                   <TrashIcon className="h-4 w-4" />
                 </button>

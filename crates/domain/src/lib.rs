@@ -45,9 +45,12 @@ pub enum DomainError {
 }
 
 pub fn normalize_source_url(input: &str) -> Result<(Platform, SourceType, String), DomainError> {
-    let parsed = url::Url::parse(input).map_err(|_| DomainError::InvalidUrl)?;
+    let parsed = url::Url::parse(input.trim()).map_err(|_| DomainError::InvalidUrl)?;
+    if parsed.scheme() != "https" {
+        return Err(DomainError::InvalidUrl);
+    }
     let host = parsed.host_str().unwrap_or("").to_ascii_lowercase();
-    if host == "youtu.be" || host.ends_with("youtube.com") {
+    if host == "youtu.be" || host == "youtube.com" || host.ends_with(".youtube.com") {
         let path = parsed.path();
         let kind = if path.starts_with("/playlist") { SourceType::Playlist }
             else if path.starts_with("/@") || path.starts_with("/channel/") || path.starts_with("/c/") { SourceType::Profile }
@@ -82,5 +85,14 @@ mod tests {
     #[test]
     fn rejects_untrusted_host() {
         assert!(normalize_source_url("https://example.org/video").is_err());
+    }
+    #[test]
+    fn rejects_lookalike_youtube_host() {
+        assert!(normalize_source_url("https://evil-youtube.com/watch?v=abc").is_err());
+        assert!(normalize_source_url("https://youtube.com.evil.test/").is_err());
+    }
+    #[test]
+    fn rejects_non_https_scheme() {
+        assert!(normalize_source_url("http://www.youtube.com/watch?v=abc").is_err());
     }
 }

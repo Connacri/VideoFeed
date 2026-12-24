@@ -15,56 +15,57 @@ export function FavoritesScreen({
   onRemoveFavorite,
 }: FavoritesScreenProps) {
   return (
-    <div className="mx-auto flex h-full w-full max-w-3xl flex-col overflow-y-auto px-4 py-6 sm:px-6">
+    <div className="mx-auto flex h-full w-full max-w-4xl flex-col overflow-y-auto bg-black px-4 py-6 sm:px-6">
       <div className="mb-6">
-        <h1 className="text-xl font-semibold text-white">Favoris</h1>
-        <p className="mt-1 text-xs text-zinc-400">
-          {favorites.length} {favorites.length > 1 ? 'contenus enregistrés' : 'contenu enregistré'}
+        <h1 className="text-xl font-bold text-white">Favoris</h1>
+        <p className="mt-1 text-xs text-zinc-400 tabular-nums">
+          {favorites.length} {favorites.length > 1 ? 'vidéos enregistrées' : 'vidéo enregistrée'}
         </p>
       </div>
 
       {favorites.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-10 text-center text-sm text-zinc-400">
-          Aucun favori enregistré. Utilisez le cœur dans le flux pour sauvegarder une vidéo.
+        <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-zinc-900 bg-zinc-950 p-10 text-center">
+          <p className="text-sm font-medium text-zinc-300">Aucun favori</p>
+          <p className="mt-1 text-xs text-zinc-500">
+            Touchez le cœur ou le signet sur une vidéo pour l’ajouter ici.
+          </p>
         </div>
       ) : (
-        <ul className="divide-y divide-zinc-800/80 rounded-xl border border-zinc-800/80 bg-zinc-900/40">
+        <div className="grid grid-cols-3 gap-1 sm:gap-2">
           {favorites.map(fav => {
             const item = itemsById.get(fav.feed_item_id);
             const unavailable = !item || !item.is_active;
 
             return (
-              <li key={fav.feed_item_id} className="flex items-center gap-4 p-4">
+              <div
+                key={fav.feed_item_id}
+                className="group relative aspect-[9/13] overflow-hidden rounded-sm bg-zinc-900 sm:rounded-lg"
+              >
                 <button
                   type="button"
                   disabled={unavailable}
                   onClick={() => onOpenItem(fav.feed_item_id)}
-                  className="flex min-w-0 flex-1 items-center gap-3 text-left disabled:cursor-not-allowed disabled:opacity-60"
+                  className="h-full w-full text-left disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <div className="h-14 w-24 shrink-0 overflow-hidden rounded-lg bg-zinc-800">
-                    {item?.thumbnail_url ? (
-                      <img
-                        src={item.thumbnail_url}
-                        alt={item.title ?? item.external_id}
-                        className="h-full w-full object-cover"
-                        loading="lazy"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-[10px] font-semibold uppercase text-zinc-400">
-                        {item ? item.platform : 'Indisp.'}
-                      </div>
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-xs text-zinc-400">
-                      {unavailable
-                        ? 'Contenu indisponible'
-                        : item.platform === 'youtube'
-                          ? 'YouTube'
-                          : 'TikTok'}
+                  {item?.thumbnail_url ? (
+                    <img
+                      src={item.thumbnail_url}
+                      alt={item.title ?? item.external_id}
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover transition duration-200 group-hover:scale-105"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-b from-zinc-800 to-zinc-950 p-2 text-center">
+                      <span className="text-xs font-bold text-zinc-400">
+                        {unavailable ? 'Indisp.' : item.platform === 'youtube' ? 'YT' : 'TT'}
+                      </span>
                     </div>
-                    <p className="mt-0.5 truncate text-sm font-medium text-white">
-                      {item ? (item.title ?? item.canonical_url) : 'Contenu retiré ou désactivé'}
+                  )}
+
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent p-2">
+                    <p className="line-clamp-2 text-[11px] font-medium leading-tight text-white">
+                      {item ? (item.title ?? item.canonical_url) : 'Contenu retiré'}
                     </p>
                   </div>
                 </button>
@@ -73,14 +74,14 @@ export function FavoritesScreen({
                   type="button"
                   onClick={() => onRemoveFavorite(fav.feed_item_id)}
                   aria-label="Retirer des favoris"
-                  className="rounded-lg p-2 text-rose-400 transition hover:bg-zinc-800"
+                  className="absolute top-1.5 right-1.5 flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-[#FE2C55] backdrop-blur-sm transition hover:bg-black/80"
                 >
                   <HeartIcon className="h-4 w-4" filled />
                 </button>
-              </li>
+              </div>
             );
           })}
-        </ul>
+        </div>
       )}
     </div>
   );
