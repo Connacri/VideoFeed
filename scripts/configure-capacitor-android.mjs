@@ -141,7 +141,7 @@ if (!mainActivity.includes('setMediaPlaybackRequiresUserGesture(false)')) {
   if (mainActivity.includes(superOnCreate)) {
     // The Capacitor template already declares onCreate; extend it instead of
     // adding a duplicate method (which would fail the Android compilation).
-    mainActivity = mainActivity.replace(superOnCreate, superOnCreate + '\\n' + setupBody);
+    mainActivity = mainActivity.replace(superOnCreate, superOnCreate + '\n' + setupBody);
   } else {
     const setupMethod = `
     @Override
@@ -151,7 +151,7 @@ ${setupBody}
     }
 `;
     const classEnd = mainActivity.lastIndexOf('}');
-    mainActivity = mainActivity.slice(0, classEnd) + setupMethod + '\\n' + mainActivity.slice(classEnd);
+    mainActivity = mainActivity.slice(0, classEnd) + setupMethod + '\n' + mainActivity.slice(classEnd);
   }
   fs.writeFileSync(mainActivityPath, mainActivity, 'utf8');
 }
