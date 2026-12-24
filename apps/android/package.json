@@ -23,6 +23,7 @@
   },
   "devDependencies": {
     "@babel/core": "^7.25.0",
+    "@react-native/babel-preset": "0.81.0",
     "@react-native-community/cli": "^20.0.0",
     "@react-native/typescript-config": "^0.81.0",
     "@types/jest": "^29.5.0",
