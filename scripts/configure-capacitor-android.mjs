@@ -125,10 +125,7 @@ if (!mainActivity.includes('setMediaPlaybackRequiresUserGesture(false)')) {
     }
   }
 
-  const setup = `
-    @Override
-    public void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+  const setupBody = `
         WebView webView = bridge.getWebView();
         if (webView != null) {
             WebSettings settings = webView.getSettings();
@@ -139,10 +136,23 @@ if (!mainActivity.includes('setMediaPlaybackRequiresUserGesture(false)')) {
             cookies.setAcceptCookie(true);
             cookies.setAcceptThirdPartyCookies(webView, true);
         }
+`;
+  const superOnCreate = 'super.onCreate(savedInstanceState);';
+  if (mainActivity.includes(superOnCreate)) {
+    // The Capacitor template already declares onCreate; extend it instead of
+    // adding a duplicate method (which would fail the Android compilation).
+    mainActivity = mainActivity.replace(superOnCreate, superOnCreate + '\\n' + setupBody);
+  } else {
+    const setupMethod = `
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+${setupBody}
     }
 `;
-  const classEnd = mainActivity.lastIndexOf('}');
-  mainActivity = mainActivity.slice(0, classEnd) + setup + '\n' + mainActivity.slice(classEnd);
+    const classEnd = mainActivity.lastIndexOf('}');
+    mainActivity = mainActivity.slice(0, classEnd) + setupMethod + '\\n' + mainActivity.slice(classEnd);
+  }
   fs.writeFileSync(mainActivityPath, mainActivity, 'utf8');
 }
 
