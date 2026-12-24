@@ -121,7 +121,7 @@ if (!mainActivity.includes('setMediaPlaybackRequiresUserGesture(false)')) {
   ];
   for (const importLine of imports) {
     if (!mainActivity.includes(importLine)) {
-      mainActivity = mainActivity.slice(0, packageEnd + 1) + '\\n' + importLine + mainActivity.slice(packageEnd + 1);
+      mainActivity = mainActivity.slice(0, packageEnd + 1) + '\n' + importLine + mainActivity.slice(packageEnd + 1);
     }
   }
 
@@ -142,7 +142,7 @@ if (!mainActivity.includes('setMediaPlaybackRequiresUserGesture(false)')) {
     }
 `;
   const classEnd = mainActivity.lastIndexOf('}');
-  mainActivity = mainActivity.slice(0, classEnd) + setup + '\\n' + mainActivity.slice(classEnd);
+  mainActivity = mainActivity.slice(0, classEnd) + setup + '\n' + mainActivity.slice(classEnd);
   fs.writeFileSync(mainActivityPath, mainActivity, 'utf8');
 }
 
