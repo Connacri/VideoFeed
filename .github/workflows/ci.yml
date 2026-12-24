@@ -64,6 +64,6 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 2.20.12
-      - run: supabase start
+      - run: supabase start -x mailpit
       - run: supabase db reset
       - run: supabase test db
