@@ -4,11 +4,18 @@ use uuid::Uuid;
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
-pub enum Platform { Youtube, Tiktok }
+pub enum Platform {
+    Youtube,
+    Tiktok,
+}
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
-pub enum SourceType { Video, Playlist, Profile }
+pub enum SourceType {
+    Video,
+    Playlist,
+    Profile,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FeedItem {
@@ -52,16 +59,26 @@ pub fn normalize_source_url(input: &str) -> Result<(Platform, SourceType, String
     let host = parsed.host_str().unwrap_or("").to_ascii_lowercase();
     if host == "youtu.be" || host == "youtube.com" || host.ends_with(".youtube.com") {
         let path = parsed.path();
-        let kind = if path.starts_with("/playlist") { SourceType::Playlist }
-            else if path.starts_with("/@") || path.starts_with("/channel/") || path.starts_with("/c/") { SourceType::Profile }
-            else { SourceType::Video };
+        let is_profile =
+            path.starts_with("/@") || path.starts_with("/channel/") || path.starts_with("/c/");
+        let kind = if path.starts_with("/playlist") {
+            SourceType::Playlist
+        } else if is_profile {
+            SourceType::Profile
+        } else {
+            SourceType::Video
+        };
         return Ok((Platform::Youtube, kind, parsed.to_string()));
     }
     if host == "tiktok.com" || host.ends_with(".tiktok.com") {
         let path = parsed.path();
-        let kind = if path.contains("/playlist/") { SourceType::Playlist }
-            else if path.starts_with("/@") && !path.contains("/video/") { SourceType::Profile }
-            else { SourceType::Video };
+        let kind = if path.contains("/playlist/") {
+            SourceType::Playlist
+        } else if path.starts_with("/@") && !path.contains("/video/") {
+            SourceType::Profile
+        } else {
+            SourceType::Video
+        };
         return Ok((Platform::Tiktok, kind, parsed.to_string()));
     }
     Err(DomainError::UnsupportedProvider)

@@ -1,5 +1,5 @@
 use uuid::Uuid;
-use videofeed_domain::{normalize_source_url, DomainError, Platform, SourceType};
+use videofeed_domain::{DomainError, Platform, SourceType, normalize_source_url};
 
 #[derive(Debug, Clone)]
 pub struct NormalizedSource {
@@ -10,7 +10,11 @@ pub struct NormalizedSource {
 
 pub fn validate_admin_source_url(input: &str) -> Result<NormalizedSource, DomainError> {
     let (platform, source_type, canonical_url) = normalize_source_url(input)?;
-    Ok(NormalizedSource { platform, source_type, canonical_url })
+    Ok(NormalizedSource {
+        platform,
+        source_type,
+        canonical_url,
+    })
 }
 
 #[derive(Debug, Clone)]
@@ -27,7 +31,9 @@ pub fn validate_watch_progress(cmd: &RecordWatchCommand) -> Result<(), &'static 
         return Err("progress and duration must be non-negative");
     }
     if let (Some(p), Some(d)) = (cmd.progress_seconds, cmd.duration_seconds) {
-        if d > 0 && p > d { return Err("progress cannot exceed duration"); }
+        if d > 0 && p > d {
+            return Err("progress cannot exceed duration");
+        }
     }
     Ok(())
 }
@@ -38,8 +44,11 @@ mod tests {
     #[test]
     fn rejects_progress_greater_than_duration() {
         let cmd = RecordWatchCommand {
-            event_id: Uuid::new_v4(), feed_item_id: Uuid::new_v4(),
-            progress_seconds: Some(100), duration_seconds: Some(90), completed: false
+            event_id: Uuid::new_v4(),
+            feed_item_id: Uuid::new_v4(),
+            progress_seconds: Some(100),
+            duration_seconds: Some(90),
+            completed: false,
         };
         assert!(validate_watch_progress(&cmd).is_err());
     }

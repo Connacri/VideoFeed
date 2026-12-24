@@ -1,10 +1,12 @@
-use videofeed_application::validate_admin_source_url;
 use serde_json::json;
+use videofeed_application::validate_admin_source_url;
 
 /// Stable C ABI entry point. Android JNI wrapper should call the Rust core.
 /// The JNI adapter itself is intentionally kept in the Android integration layer.
 #[unsafe(no_mangle)]
-pub extern "C" fn videofeed_core_version() -> u32 { 1 }
+pub extern "C" fn videofeed_core_version() -> u32 {
+    1
+}
 
 /// Returns a JSON result for the normalized source URL.
 /// Caller owns returned memory; production bridge should use JNI strings directly
@@ -16,9 +18,10 @@ pub fn normalize_url_json(input: &str) -> String {
             "platform": format!("{:?}", v.platform).to_lowercase(),
             "source_type": format!("{:?}", v.source_type).to_lowercase(),
             "canonical_url": v.canonical_url
-        })).unwrap_or_else(|_| r#"{"ok":false,"error":"serialization"}"#.into()),
+        }))
+        .unwrap_or_else(|_| r#"{"ok":false,"error":"serialization"}"#.into()),
         Err(e) => serde_json::to_string(&json!({"ok":false,"error":e.to_string()}))
-            .unwrap_or_else(|_| r#"{"ok":false,"error":"serialization"}"#.into())
+            .unwrap_or_else(|_| r#"{"ok":false,"error":"serialization"}"#.into()),
     }
 }
 
