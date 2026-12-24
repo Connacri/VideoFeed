@@ -3,7 +3,15 @@
   "compilerOptions": {
     "strict": true,
     "noUncheckedIndexedAccess": true,
-    "baseUrl": "."
+    "baseUrl": ".",
+    "types": [
+      "node",
+      "jest"
+    ]
   },
-  "include": ["src", "specs", "App.tsx"]
+  "include": [
+    "src",
+    "specs",
+    "App.tsx"
+  ]
 }
