@@ -92,7 +92,7 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY || secrets.SUPABASE_ANON_KEY || secrets.VITE_SUPABASE_ANON_KEY }}
         run: |
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > app/release.keystore
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > app/release.keystore
           ./gradlew assembleRelease
       - name: Clean decoded keystore
         if: always() && steps.check_android.outputs.ready == 'true'
