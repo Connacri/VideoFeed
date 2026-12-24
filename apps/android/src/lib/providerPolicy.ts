@@ -7,7 +7,12 @@ const PROVIDER_HOSTS = ['youtube.com', 'youtu.be', 'tiktok.com'] as const;
  */
 export function isAllowedProviderNavigationUrl(rawUrl: string): boolean {
   try {
-    const url = new URL(rawUrl);
+    const url = new URL(rawUrl) as unknown as {
+      protocol: string;
+      username: string;
+      password: string;
+      hostname: string;
+    };
     if (url.protocol !== 'https:' || url.username || url.password) return false;
 
     const hostname = url.hostname.toLowerCase().replace(/\\.$/, '');
