@@ -15,7 +15,7 @@ export function isAllowedProviderNavigationUrl(rawUrl: string): boolean {
     };
     if (url.protocol !== 'https:' || url.username || url.password) return false;
 
-    const hostname = url.hostname.toLowerCase().replace(/\\.$/, '');
+    const hostname = url.hostname.toLowerCase().replace(/\.$/, '');
     return PROVIDER_HOSTS.some(
       host => hostname === host || hostname.endsWith(`.${host}`),
     );
