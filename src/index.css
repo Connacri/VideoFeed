@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: #09090b;
+    color: #f4f4f5;
+  }
+}
+
+.feed-snap {
+  scroll-snap-type: y mandatory;
+}
+
+.feed-snap-item {
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}

@@ -1,0 +1,5 @@
+{
+  "name": "VideoFeed",
+  "description": "Lecteur centralisé de flux YouTube et TikTok avec historique personnel, favoris et gestion des sources administrées.",
+  "requestFramePermissions": []
+}
