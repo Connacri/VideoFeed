@@ -32,9 +32,7 @@ export function VideoCard({item}: {item: FeedItem}) {
         originWhitelist={['https://*']}
         setSupportMultipleWindows={false}
         onShouldStartLoadWithRequest={request =>
-          request.url.startsWith('https://www.youtube.com/') ||
-          request.url.startsWith('https://youtube.com/') ||
-          request.url.startsWith('https://www.tiktok.com/')
+          isAllowedProviderNavigationUrl(request.url)
         }
       />
       {item.title ? <Text style={{color: 'white', padding: 12}}>{item.title}</Text> : null}
