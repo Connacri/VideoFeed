@@ -7,7 +7,7 @@ import {
   SearchIcon,
 } from '../components/Icons';
 import {VideoCard} from '../components/VideoCard';
-import type {FeedItem, WatchEvent} from '../types/feed';
+import type {FeedItem, Platform, WatchEvent} from '../types/feed';
 
 interface FeedScreenProps {
   items: FeedItem[];
@@ -39,6 +39,7 @@ export function FeedScreen({
   onRefresh,
 }: FeedScreenProps) {
   const [feedMode, setFeedMode] = useState<'foryou' | 'following'>('foryou');
+  const [platformFilter, setPlatformFilter] = useState<'all' | Platform>('all');
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -60,6 +61,7 @@ export function FeedScreen({
     const q = searchQuery.trim().toLowerCase();
     return items.filter(item => {
       if (feedMode === 'following' && !favoriteIds.has(item.id)) return false;
+      if (platformFilter !== 'all' && item.platform !== platformFilter) return false;
       if (!q) return true;
       return (
         (item.title ?? '').toLowerCase().includes(q) ||
@@ -67,7 +69,7 @@ export function FeedScreen({
         item.canonical_url.toLowerCase().includes(q)
       );
     });
-  }, [items, feedMode, favoriteIds, searchQuery]);
+  }, [items, feedMode, platformFilter, favoriteIds, searchQuery]);
 
   const scrollToIndex = useCallback(
     (nextIndex: number) => {
@@ -80,13 +82,13 @@ export function FeedScreen({
     [visibleItems.length]
   );
 
-  // Reset scroll when switching mode or filtering.
+  // Reset scroll when switching mode, platform filter, or search query.
   useEffect(() => {
     setActiveIndex(0);
     if (containerRef.current) {
       containerRef.current.scrollTo({top: 0});
     }
-  }, [feedMode, searchQuery]);
+  }, [feedMode, platformFilter, searchQuery]);
 
   // Clamp active index if list shrinks.
   useEffect(() => {
@@ -103,6 +105,7 @@ export function FeedScreen({
   useEffect(() => {
     if (!initialFocusItemId || items.length === 0) return;
     setFeedMode('foryou');
+    setPlatformFilter('all');
     setSearchQuery('');
     const idx = items.findIndex(i => i.id === initialFocusItemId);
     if (idx >= 0) {
@@ -158,74 +161,103 @@ export function FeedScreen({
   return (
     <div className="relative h-full w-full overflow-hidden bg-black">
       {/* Floating transparent TikTok top bar: Abonnements | Pour toi + Search */}
-      <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between bg-gradient-to-b from-black/75 via-black/30 to-transparent px-4 pt-3 pb-6 sm:px-6">
-        <div className="w-10 shrink-0" aria-hidden="true" />
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-col items-center gap-2 bg-gradient-to-b from-black/80 via-black/35 to-transparent px-4 pt-3 pb-6 sm:px-6">
+        <div className="flex w-full items-center justify-between">
+          <div className="w-10 shrink-0" aria-hidden="true" />
 
+          {searchOpen ? (
+            <div className="pointer-events-auto flex w-full max-w-sm items-center gap-2 rounded-full bg-zinc-900/90 px-3.5 py-1.5 backdrop-blur-md">
+              <SearchIcon className="h-4 w-4 shrink-0 text-zinc-400" />
+              <input
+                type="search"
+                autoFocus
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                placeholder="Rechercher une vidéo…"
+                className="w-full bg-transparent text-sm text-white placeholder:text-zinc-400 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setPlatformFilter('all');
+                  setSearchOpen(false);
+                }}
+                aria-label="Fermer la recherche"
+                className="text-zinc-400 hover:text-white"
+              >
+                <CloseIcon className="h-4 w-4" />
+              </button>
+            </div>
+          ) : (
+            <div className="pointer-events-auto flex items-center gap-5">
+              <button
+                type="button"
+                onClick={() => setFeedMode('following')}
+                className={`relative whitespace-nowrap pb-1.5 text-[15px] transition ${
+                  feedMode === 'following'
+                    ? 'font-bold text-white'
+                    : 'font-semibold text-white/60 hover:text-white/90'
+                }`}
+              >
+                Abonnements
+                {feedMode === 'following' ? (
+                  <span className="absolute right-3 bottom-0 left-3 h-[2.5px] rounded-full bg-white" />
+                ) : null}
+              </button>
+              <span className="h-3 w-px bg-white/25" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={() => setFeedMode('foryou')}
+                className={`relative whitespace-nowrap pb-1.5 text-[15px] transition ${
+                  feedMode === 'foryou'
+                    ? 'font-bold text-white'
+                    : 'font-semibold text-white/60 hover:text-white/90'
+                }`}
+              >
+                Pour toi
+                {feedMode === 'foryou' ? (
+                  <span className="absolute right-2 bottom-0 left-2 h-[2.5px] rounded-full bg-white" />
+                ) : null}
+              </button>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setSearchOpen(prev => !prev)}
+            aria-label="Rechercher et filtrer"
+            className="pointer-events-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition hover:bg-white/10"
+          >
+            <SearchIcon className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* Platform filter segmented control shown when search/filter is open */}
         {searchOpen ? (
-          <div className="pointer-events-auto flex w-full max-w-sm items-center gap-2 rounded-full bg-zinc-900/90 px-3.5 py-1.5 backdrop-blur-md">
-            <SearchIcon className="h-4 w-4 shrink-0 text-zinc-400" />
-            <input
-              type="search"
-              autoFocus
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              placeholder="Rechercher une vidéo…"
-              className="w-full bg-transparent text-sm text-white placeholder:text-zinc-400 focus:outline-none"
-            />
-            <button
-              type="button"
-              onClick={() => {
-                setSearchQuery('');
-                setSearchOpen(false);
-              }}
-              aria-label="Fermer la recherche"
-              className="text-zinc-400 hover:text-white"
-            >
-              <CloseIcon className="h-4 w-4" />
-            </button>
+          <div className="pointer-events-auto flex items-center gap-1 rounded-lg bg-zinc-900/85 p-1 backdrop-blur-md">
+            {(
+              [
+                ['all', 'Toutes'],
+                ['youtube', 'YouTube'],
+                ['tiktok', 'TikTok'],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setPlatformFilter(value)}
+                className={`whitespace-nowrap rounded-md px-3 py-1 text-xs font-semibold transition ${
+                  platformFilter === value
+                    ? 'bg-white text-black'
+                    : 'text-zinc-300 hover:text-white'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
-        ) : (
-          <div className="pointer-events-auto flex items-center gap-5">
-            <button
-              type="button"
-              onClick={() => setFeedMode('following')}
-              className={`relative whitespace-nowrap pb-1.5 text-[15px] transition ${
-                feedMode === 'following'
-                  ? 'font-bold text-white'
-                  : 'font-semibold text-white/60 hover:text-white/90'
-              }`}
-            >
-              Abonnements
-              {feedMode === 'following' ? (
-                <span className="absolute right-3 bottom-0 left-3 h-[2.5px] rounded-full bg-white" />
-              ) : null}
-            </button>
-            <span className="h-3 w-px bg-white/25" aria-hidden="true" />
-            <button
-              type="button"
-              onClick={() => setFeedMode('foryou')}
-              className={`relative whitespace-nowrap pb-1.5 text-[15px] transition ${
-                feedMode === 'foryou'
-                  ? 'font-bold text-white'
-                  : 'font-semibold text-white/60 hover:text-white/90'
-              }`}
-            >
-              Pour toi
-              {feedMode === 'foryou' ? (
-                <span className="absolute right-2 bottom-0 left-2 h-[2.5px] rounded-full bg-white" />
-              ) : null}
-            </button>
-          </div>
-        )}
-
-        <button
-          type="button"
-          onClick={() => setSearchOpen(prev => !prev)}
-          aria-label="Rechercher"
-          className="pointer-events-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition hover:bg-white/10"
-        >
-          <SearchIcon className="h-5 w-5" />
-        </button>
+        ) : null}
       </header>
 
       {/* Desktop TikTok Web vertical navigation arrows */}
@@ -258,7 +290,7 @@ export function FeedScreen({
         </div>
       ) : error ? (
         <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
-          <p className="text-sm text-[#FE2C55]">{error}</p>
+          <p className="max-w-md text-sm text-[#FE2C55]">{error}</p>
           <button
             type="button"
             onClick={onRefresh}
@@ -272,18 +304,21 @@ export function FeedScreen({
           <h1 className="text-xl font-bold text-white">
             {feedMode === 'following'
               ? 'Aucun favori pour le moment'
-              : searchQuery.trim()
+              : searchQuery.trim() || platformFilter !== 'all'
                 ? 'Aucun résultat'
                 : 'Votre flux est vide'}
           </h1>
           <p className="max-w-sm text-sm leading-relaxed text-zinc-400">
             {feedMode === 'following'
               ? 'Appuyez sur le cœur dans l’onglet Pour toi pour retrouver vos vidéos favorites ici.'
-              : searchQuery.trim()
-                ? 'Essayez un autre mot-clé ou effacez la recherche.'
+              : searchQuery.trim() || platformFilter !== 'all'
+                ? 'Essayez un autre mot-clé ou réinitialisez les filtres.'
                 : 'Ajoutez une vidéo YouTube ou TikTok officielle pour démarrer votre flux vertical.'}
           </p>
-          {feedMode === 'foryou' && !searchQuery.trim() && canManageSources ? (
+          {feedMode === 'foryou' &&
+          !searchQuery.trim() &&
+          platformFilter === 'all' &&
+          canManageSources ? (
             <button
               type="button"
               onClick={onOpenAddModal}
@@ -293,10 +328,14 @@ export function FeedScreen({
               <span>Ajouter une vidéo</span>
             </button>
           ) : null}
-          {feedMode === 'following' ? (
+          {feedMode === 'following' || searchQuery.trim() || platformFilter !== 'all' ? (
             <button
               type="button"
-              onClick={() => setFeedMode('foryou')}
+              onClick={() => {
+                setFeedMode('foryou');
+                setSearchQuery('');
+                setPlatformFilter('all');
+              }}
               className="mt-1 min-h-[44px] rounded-lg bg-white px-5 py-2.5 text-sm font-semibold text-black transition hover:bg-zinc-200"
             >
               Explorer Pour toi

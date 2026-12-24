@@ -7,6 +7,7 @@ import {
   PlusIcon,
   UserIcon,
 } from './components/Icons';
+import {Toast} from './components/Toast';
 import {registerNativeAuthCallback} from './lib/nativeAuth';
 import {isSupabaseConfigured, supabase} from './lib/supabase';
 import {FavoritesScreen} from './screens/FavoritesScreen';
@@ -16,6 +17,7 @@ import {LoginScreen} from './screens/LoginScreen';
 import {ProfileScreen} from './screens/ProfileScreen';
 import {
   addSourceAndItem,
+  addSourcesBulk,
   clearMyHistory,
   deleteHistoryEvent,
   deleteSource,
@@ -30,6 +32,7 @@ import {
   syncOutbox,
   toggleFavorite,
   toggleSourceActive,
+  updateSourceTitle,
 } from './services/feedRepository';
 import type {
   AppTab,
@@ -45,6 +48,9 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('feed');
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
 
   const [sources, setSources] = useState<FeedSource[]>([]);
   const [feedItems, setFeedItems] = useState<FeedItem[]>([]);
@@ -57,6 +63,22 @@ export default function App() {
   const [focusItemId, setFocusItemId] = useState<string | null>(null);
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [loginModalOpen, setLoginModalOpen] = useState(false);
+  const [toast, setToast] = useState<{message: string; tone: 'info' | 'error' | 'success'} | null>(
+    null
+  );
+
+  const showToast = useCallback(
+    (message: string, tone: 'info' | 'error' | 'success' = 'info') => {
+      setToast({message, tone});
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 3200);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
   const itemsById = useMemo(() => {
     const map = new Map<string, FeedItem>();
@@ -130,16 +152,44 @@ export default function App() {
     };
   }, [bootstrapAuth]);
 
+  // Network online/offline awareness + automatic outbox sync on reconnect.
+  useEffect(() => {
+    const handleOnline = () => {
+      setIsOnline(true);
+      showToast('Connexion rétablie — synchronisation…', 'success');
+      void syncOutbox()
+        .then(status => {
+          setSyncStatus(status);
+          if (profile) void loadMyHistory(profile.id).then(setHistory);
+        })
+        .catch(() => {});
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+    };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [profile, showToast]);
+
   const handleToggleFavorite = useCallback(
     async (item: FeedItem) => {
       if (!profile) {
         setLoginModalOpen(true);
         return;
       }
-      await toggleFavorite(profile.id, item.id);
-      setFavorites(await loadMyFavorites(profile.id));
+      try {
+        const added = await toggleFavorite(profile.id, item.id);
+        setFavorites(await loadMyFavorites(profile.id));
+        showToast(added ? 'Ajouté aux favoris' : 'Retiré des favoris', 'info');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Erreur favoris.', 'error');
+      }
     },
-    [profile]
+    [profile, showToast]
   );
 
   const handleRemoveFavorite = useCallback(
@@ -148,10 +198,14 @@ export default function App() {
         setLoginModalOpen(true);
         return;
       }
-      await toggleFavorite(profile.id, feedItemId);
-      setFavorites(await loadMyFavorites(profile.id));
+      try {
+        await toggleFavorite(profile.id, feedItemId);
+        setFavorites(await loadMyFavorites(profile.id));
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Erreur favoris.', 'error');
+      }
     },
-    [profile]
+    [profile, showToast]
   );
 
   const handleRecordWatch = useCallback(
@@ -162,33 +216,49 @@ export default function App() {
         }
         return;
       }
-      await recordWatchEvent({
-        userId: profile.id,
-        feedItemId: item.id,
-        completed,
-      });
-      setHistory(await loadMyHistory(profile.id));
-      setSyncStatus(getSyncStatus());
+      try {
+        await recordWatchEvent({
+          userId: profile.id,
+          feedItemId: item.id,
+          completed,
+        });
+        setHistory(await loadMyHistory(profile.id));
+        setSyncStatus(getSyncStatus());
+        if (completed) {
+          showToast('Marqué comme vu', 'success');
+        }
+      } catch {
+        // Keep feed browsing uninterrupted.
+      }
     },
-    [profile]
+    [profile, showToast]
   );
 
   const handleDeleteHistory = useCallback(
     async (eventId: string) => {
       if (!profile) return;
-      await deleteHistoryEvent(eventId);
-      setHistory(await loadMyHistory(profile.id));
-      setSyncStatus(getSyncStatus());
+      try {
+        await deleteHistoryEvent(eventId);
+        setHistory(await loadMyHistory(profile.id));
+        setSyncStatus(getSyncStatus());
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Erreur suppression.', 'error');
+      }
     },
-    [profile]
+    [profile, showToast]
   );
 
   const handleClearHistory = useCallback(async () => {
     if (!profile) return;
-    await clearMyHistory(profile.id);
-    setHistory([]);
-    setSyncStatus(getSyncStatus());
-  }, [profile]);
+    try {
+      await clearMyHistory(profile.id);
+      setHistory([]);
+      setSyncStatus(getSyncStatus());
+      showToast('Historique effacé', 'info');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Erreur suppression.', 'error');
+    }
+  }, [profile, showToast]);
 
   const handleAddSource = useCallback(
     async (url: string, title?: string) => {
@@ -198,38 +268,95 @@ export default function App() {
       setSources(nextSources);
       setFeedItems(nextItems);
       setActiveTab('feed');
+      showToast('Vidéo ajoutée au flux', 'success');
     },
-    [profile]
+    [profile, showToast]
   );
 
-  const handleToggleSource = useCallback(async (sourceId: string, isActive: boolean) => {
-    await toggleSourceActive(sourceId, isActive);
-    const [nextSources, nextItems] = await Promise.all([loadSources(), loadFeed()]);
-    setSources(nextSources);
-    setFeedItems(nextItems);
-  }, []);
+  const handleBulkAddSources = useCallback(
+    async (rawLines: string) => {
+      if (!profile) return {added: 0, skipped: 0, errors: ['Connexion requise.']};
+      const result = await addSourcesBulk({rawLines, userId: profile.id});
+      const [nextSources, nextItems] = await Promise.all([loadSources(), loadFeed()]);
+      setSources(nextSources);
+      setFeedItems(nextItems);
+      if (result.added > 0) {
+        showToast(`${result.added} vidéo(s) ajoutée(s)`, 'success');
+      }
+      return result;
+    },
+    [profile, showToast]
+  );
 
-  const handleMoveSource = useCallback(async (sourceId: string, direction: 'up' | 'down') => {
-    await moveSourceOrder(sourceId, direction);
-    const [nextSources, nextItems] = await Promise.all([loadSources(), loadFeed()]);
-    setSources(nextSources);
-    setFeedItems(nextItems);
-  }, []);
+  const handleUpdateSourceTitle = useCallback(
+    async (sourceId: string, title: string) => {
+      await updateSourceTitle(sourceId, title);
+      const [nextSources, nextItems] = await Promise.all([loadSources(), loadFeed()]);
+      setSources(nextSources);
+      setFeedItems(nextItems);
+      showToast('Titre mis à jour', 'success');
+    },
+    [showToast]
+  );
 
-  const handleDeleteSource = useCallback(async (sourceId: string) => {
-    await deleteSource(sourceId);
-    const [nextSources, nextItems] = await Promise.all([loadSources(), loadFeed()]);
-    setSources(nextSources);
-    setFeedItems(nextItems);
-  }, []);
+  const handleToggleSource = useCallback(
+    async (sourceId: string, isActive: boolean) => {
+      try {
+        await toggleSourceActive(sourceId, isActive);
+        const [nextSources, nextItems] = await Promise.all([loadSources(), loadFeed()]);
+        setSources(nextSources);
+        setFeedItems(nextItems);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Erreur mise à jour.', 'error');
+      }
+    },
+    [showToast]
+  );
+
+  const handleMoveSource = useCallback(
+    async (sourceId: string, direction: 'up' | 'down') => {
+      try {
+        await moveSourceOrder(sourceId, direction);
+        const [nextSources, nextItems] = await Promise.all([loadSources(), loadFeed()]);
+        setSources(nextSources);
+        setFeedItems(nextItems);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Erreur de réorganisation.', 'error');
+      }
+    },
+    [showToast]
+  );
+
+  const handleDeleteSource = useCallback(
+    async (sourceId: string) => {
+      try {
+        await deleteSource(sourceId);
+        const [nextSources, nextItems] = await Promise.all([loadSources(), loadFeed()]);
+        setSources(nextSources);
+        setFeedItems(nextItems);
+        showToast('Source supprimée', 'info');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Erreur de suppression.', 'error');
+      }
+    },
+    [showToast]
+  );
 
   const handleSyncNow = useCallback(async () => {
-    const status = await syncOutbox();
-    setSyncStatus(status);
-    if (profile) {
-      await loadAll(profile);
+    try {
+      const status = await syncOutbox();
+      setSyncStatus(status);
+      if (profile) {
+        await loadAll(profile);
+      }
+      showToast(
+        status.last_error ? `Erreur synchro : ${status.last_error}` : 'Synchronisé',
+        status.last_error ? 'error' : 'success'
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Erreur de synchronisation.', 'error');
     }
-  }, [profile, loadAll]);
+  }, [profile, loadAll, showToast]);
 
   const handleSignOut = useCallback(async () => {
     if (!supabase) return;
@@ -237,7 +364,8 @@ export default function App() {
     setProfile(null);
     setActiveTab('feed');
     await loadAll(null);
-  }, [loadAll]);
+    showToast('Déconnecté', 'info');
+  }, [loadAll, showToast]);
 
   const handleOpenItem = useCallback((feedItemId: string) => {
     setFocusItemId(feedItemId);
@@ -285,6 +413,22 @@ export default function App() {
 
   return (
     <div className="flex h-[100dvh] w-full flex-col bg-black text-white lg:flex-row">
+      {/* Offline banner */}
+      {!isOnline ? (
+        <div
+          role="status"
+          className="fixed inset-x-0 top-0 z-50 bg-amber-500 px-4 py-1 text-center text-xs font-semibold text-black"
+        >
+          Hors connexion · Cache local actif (la lecture vidéo nécessite Internet)
+        </div>
+      ) : null}
+
+      <Toast
+        message={toast?.message ?? null}
+        tone={toast?.tone}
+        onDismiss={() => setToast(null)}
+      />
+
       {/* Desktop TikTok Web left sidebar */}
       <aside
         aria-label="Navigation latérale"
@@ -396,6 +540,8 @@ export default function App() {
             isSupabaseMode={isSupabaseConfigured}
             onSyncNow={handleSyncNow}
             onAddSource={handleAddSource}
+            onBulkAddSources={handleBulkAddSources}
+            onUpdateSourceTitle={handleUpdateSourceTitle}
             onToggleSource={handleToggleSource}
             onMoveSource={handleMoveSource}
             onDeleteSource={handleDeleteSource}

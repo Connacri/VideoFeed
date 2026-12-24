@@ -270,6 +270,62 @@ export async function deleteSource(sourceId: string): Promise<void> {
   if (error) throw error;
 }
 
+export async function updateSourceTitle(sourceId: string, title: string): Promise<void> {
+  const cleanTitle = title.trim();
+  if (!cleanTitle) {
+    throw new Error('Le titre ne peut pas être vide.');
+  }
+
+  if (!supabase) {
+    localStore.setSources(
+      localStore.getSources().map(s => (s.id === sourceId ? {...s, title: cleanTitle} : s))
+    );
+    localStore.setItems(
+      localStore.getItems().map(item =>
+        item.source_id === sourceId ? {...item, title: cleanTitle} : item
+      )
+    );
+    return;
+  }
+
+  const [sourceRes, itemRes] = await Promise.all([
+    supabase.from('feed_sources').update({title: cleanTitle}).eq('id', sourceId),
+    supabase.from('feed_items').update({title: cleanTitle}).eq('source_id', sourceId),
+  ]);
+  if (sourceRes.error) throw sourceRes.error;
+  if (itemRes.error) throw itemRes.error;
+}
+
+export async function addSourcesBulk(params: {
+  rawLines: string;
+  userId: string;
+}): Promise<{added: number; skipped: number; errors: string[]}> {
+  const lines = params.rawLines
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(Boolean);
+
+  let added = 0;
+  let skipped = 0;
+  const errors: string[] = [];
+
+  for (const line of lines) {
+    try {
+      await addSourceAndItem({url: line, userId: params.userId});
+      added += 1;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'URL invalide';
+      if (msg.includes('déjà')) {
+        skipped += 1;
+      } else {
+        errors.push(`${line} → ${msg}`);
+      }
+    }
+  }
+
+  return {added, skipped, errors};
+}
+
 export async function moveSourceOrder(sourceId: string, direction: 'up' | 'down'): Promise<void> {
   const ordered = await loadSources();
   const index = ordered.findIndex(s => s.id === sourceId);

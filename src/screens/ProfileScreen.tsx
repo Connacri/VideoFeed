@@ -1,8 +1,17 @@
 import {type FormEvent, useMemo, useState} from 'react';
 import {normalizeSourceUrl} from '../lib/urlPolicy';
-import type {FavoriteEntry, FeedItem, FeedSource, SyncStatus, UserProfile, WatchEvent} from '../types/feed';
+import type {
+  FavoriteEntry,
+  FeedItem,
+  FeedSource,
+  Platform,
+  SyncStatus,
+  UserProfile,
+  WatchEvent,
+} from '../types/feed';
 import {
   BookmarkIcon,
+  CheckIcon,
   ChevronDownIcon,
   ChevronUpIcon,
   ExternalLinkIcon,
@@ -22,6 +31,8 @@ interface ProfileScreenProps {
   isSupabaseMode: boolean;
   onSyncNow: () => Promise<void>;
   onAddSource: (url: string, title?: string) => Promise<void>;
+  onBulkAddSources: (rawLines: string) => Promise<{added: number; skipped: number; errors: string[]}>;
+  onUpdateSourceTitle: (sourceId: string, title: string) => Promise<void>;
   onToggleSource: (sourceId: string, isActive: boolean) => Promise<void>;
   onMoveSource: (sourceId: string, direction: 'up' | 'down') => Promise<void>;
   onDeleteSource: (sourceId: string) => Promise<void>;
@@ -39,6 +50,8 @@ export function ProfileScreen({
   isSupabaseMode,
   onSyncNow,
   onAddSource,
+  onBulkAddSources,
+  onUpdateSourceTitle,
   onToggleSource,
   onMoveSource,
   onDeleteSource,
@@ -46,13 +59,22 @@ export function ProfileScreen({
   onSignOut,
 }: ProfileScreenProps) {
   const [profileTab, setProfileTab] = useState<'favorites' | 'history' | 'sources'>('favorites');
+  const [importMode, setImportMode] = useState<'single' | 'bulk'>('single');
   const [urlInput, setUrlInput] = useState('');
   const [titleInput, setTitleInput] = useState('');
+  const [bulkInput, setBulkInput] = useState('');
+  const [sourceQuery, setSourceQuery] = useState('');
+  const [sourcePlatform, setSourcePlatform] = useState<'all' | Platform>('all');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState('');
+
   const [formError, setFormError] = useState<string | null>(null);
   const [formNotice, setFormNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  const appVersion = import.meta.env.VITE_APP_VERSION?.trim() || 'dev';
 
   const preview = useMemo(() => {
     if (!urlInput.trim()) return null;
@@ -62,6 +84,18 @@ export function ProfileScreen({
       return {ok: false as const, error: err instanceof Error ? err.message : 'URL invalide'};
     }
   }, [urlInput]);
+
+  const filteredSources = useMemo(() => {
+    const q = sourceQuery.trim().toLowerCase();
+    return sources.filter(source => {
+      if (sourcePlatform !== 'all' && source.platform !== sourcePlatform) return false;
+      if (!q) return true;
+      return (
+        (source.title ?? '').toLowerCase().includes(q) ||
+        source.source_url.toLowerCase().includes(q)
+      );
+    });
+  }, [sources, sourceQuery, sourcePlatform]);
 
   async function handleAdd(event: FormEvent) {
     event.preventDefault();
@@ -78,6 +112,38 @@ export function ProfileScreen({
       setFormError(err instanceof Error ? err.message : 'Impossible d’ajouter la source.');
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleBulkAdd(event: FormEvent) {
+    event.preventDefault();
+    setFormError(null);
+    setFormNotice(null);
+    setSubmitting(true);
+    try {
+      const result = await onBulkAddSources(bulkInput);
+      const summary = `${result.added} ajoutée(s), ${result.skipped} doublon(s) ignoré(s).`;
+      setFormNotice(summary);
+      if (result.errors.length > 0) {
+        setFormError(result.errors.slice(0, 3).join(' | '));
+      } else {
+        setBulkInput('');
+      }
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Erreur lors de l’import multiple.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleSaveTitle(sourceId: string) {
+    setFormError(null);
+    try {
+      await onUpdateSourceTitle(sourceId, editingTitle);
+      setEditingId(null);
+      setEditingTitle('');
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Erreur lors de la modification.');
     }
   }
 
@@ -284,139 +350,278 @@ export function ProfileScreen({
           )
         ) : canAdmin ? (
           <div className="flex flex-col gap-5">
-            <form onSubmit={handleAdd} className="flex flex-col gap-3 rounded-2xl border border-zinc-900 bg-zinc-950 p-4">
-              <p className="text-xs text-zinc-400">
-                Ajoutez des liens HTTPS YouTube (youtube.com, youtu.be) ou TikTok (tiktok.com).
-              </p>
-              <input
-                type="url"
-                required
-                value={urlInput}
-                onChange={e => {
-                  setUrlInput(e.target.value);
-                  setFormNotice(null);
-                }}
-                placeholder="https://www.youtube.com/watch?v=... ou https://www.tiktok.com/@.../video/..."
-                className="min-h-[44px] w-full rounded-lg border border-zinc-800 bg-black px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-white focus:outline-none"
-              />
-              <div className="flex flex-col gap-2.5 sm:flex-row">
-                <input
-                  type="text"
-                  value={titleInput}
-                  onChange={e => setTitleInput(e.target.value)}
-                  placeholder="Titre (facultatif)"
-                  className="min-h-[44px] flex-1 rounded-lg border border-zinc-800 bg-black px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-white focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  disabled={submitting || (preview !== null && !preview.ok)}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#FE2C55] px-5 py-2 text-sm font-semibold text-white transition hover:bg-[#e5264c] disabled:opacity-45"
-                >
-                  <PlusIcon className="h-4 w-4" />
-                  <span>{submitting ? 'Ajout…' : 'Ajouter'}</span>
-                </button>
+            {/* Admin add card with single / bulk toggle */}
+            <div className="rounded-2xl border border-zinc-900 bg-zinc-950 p-4">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <p className="text-xs text-zinc-400">
+                  Liens HTTPS YouTube ou TikTok uniquement.
+                </p>
+                <div className="flex items-center gap-1 rounded-lg bg-black p-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setImportMode('single');
+                      setFormError(null);
+                      setFormNotice(null);
+                    }}
+                    className={`whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                      importMode === 'single'
+                        ? 'bg-zinc-800 text-white'
+                        : 'text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    Unique
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setImportMode('bulk');
+                      setFormError(null);
+                      setFormNotice(null);
+                    }}
+                    className={`whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                      importMode === 'bulk'
+                        ? 'bg-zinc-800 text-white'
+                        : 'text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    Import multiple
+                  </button>
+                </div>
               </div>
-              {preview ? (
-                preview.ok ? (
-                  <p className="text-xs text-zinc-300">
-                    Détecté : <strong className="text-white">{preview.data.platform}</strong> ·{' '}
-                    {preview.data.source_type} ({preview.data.external_id})
-                    {preview.data.limitation_note ? (
-                      <span className="mt-1 block text-amber-400">
-                        {preview.data.limitation_note}
-                      </span>
-                    ) : null}
-                  </p>
-                ) : (
-                  <p className="text-xs text-[#FE2C55]">{preview.error}</p>
-                )
-              ) : null}
-              {formError ? <p className="text-xs text-[#FE2C55]">{formError}</p> : null}
-              {formNotice ? <p className="text-xs text-[#25F4EE]">{formNotice}</p> : null}
-            </form>
 
-            {sources.length === 0 ? (
-              <p className="py-8 text-center text-sm text-zinc-500">Aucune source enregistrée.</p>
+              {importMode === 'single' ? (
+                <form onSubmit={handleAdd} className="flex flex-col gap-3">
+                  <input
+                    type="url"
+                    required
+                    value={urlInput}
+                    onChange={e => {
+                      setUrlInput(e.target.value);
+                      setFormNotice(null);
+                    }}
+                    placeholder="https://www.youtube.com/watch?v=... ou https://www.tiktok.com/@.../video/..."
+                    className="min-h-[44px] w-full rounded-lg border border-zinc-800 bg-black px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-white focus:outline-none"
+                  />
+                  <div className="flex flex-col gap-2.5 sm:flex-row">
+                    <input
+                      type="text"
+                      value={titleInput}
+                      onChange={e => setTitleInput(e.target.value)}
+                      placeholder="Titre (facultatif)"
+                      className="min-h-[44px] flex-1 rounded-lg border border-zinc-800 bg-black px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-white focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={submitting || (preview !== null && !preview.ok)}
+                      className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#FE2C55] px-5 py-2 text-sm font-semibold text-white transition hover:bg-[#e5264c] disabled:opacity-45"
+                    >
+                      <PlusIcon className="h-4 w-4" />
+                      <span>{submitting ? 'Ajout…' : 'Ajouter'}</span>
+                    </button>
+                  </div>
+                  {preview ? (
+                    preview.ok ? (
+                      <p className="text-xs text-zinc-300">
+                        Détecté : <strong className="text-white">{preview.data.platform}</strong> ·{' '}
+                        {preview.data.source_type} ({preview.data.external_id})
+                        {preview.data.limitation_note ? (
+                          <span className="mt-1 block text-amber-400">
+                            {preview.data.limitation_note}
+                          </span>
+                        ) : null}
+                      </p>
+                    ) : (
+                      <p className="text-xs text-[#FE2C55]">{preview.error}</p>
+                    )
+                  ) : null}
+                </form>
+              ) : (
+                <form onSubmit={handleBulkAdd} className="flex flex-col gap-3">
+                  <textarea
+                    required
+                    rows={4}
+                    value={bulkInput}
+                    onChange={e => {
+                      setBulkInput(e.target.value);
+                      setFormNotice(null);
+                    }}
+                    placeholder={'Collez une URL HTTPS par ligne :\nhttps://youtu.be/...\nhttps://www.tiktok.com/@.../video/...'}
+                    className="w-full rounded-lg border border-zinc-800 bg-black px-3 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:border-white focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={submitting || !bulkInput.trim()}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#FE2C55] px-5 py-2 text-sm font-semibold text-white transition hover:bg-[#e5264c] disabled:opacity-45"
+                  >
+                    <PlusIcon className="h-4 w-4" />
+                    <span>{submitting ? 'Importation…' : 'Importer les liens'}</span>
+                  </button>
+                </form>
+              )}
+
+              {formError ? <p className="mt-3 text-xs text-[#FE2C55]">{formError}</p> : null}
+              {formNotice ? <p className="mt-3 text-xs text-[#25F4EE]">{formNotice}</p> : null}
+            </div>
+
+            {/* Search & platform filter for existing sources */}
+            {sources.length > 0 ? (
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <input
+                  type="search"
+                  value={sourceQuery}
+                  onChange={e => setSourceQuery(e.target.value)}
+                  placeholder="Filtrer les sources…"
+                  className="min-h-[40px] flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-sm text-white placeholder:text-zinc-500 focus:border-zinc-500 focus:outline-none"
+                />
+                <div className="flex items-center gap-1 rounded-lg bg-zinc-950 p-1">
+                  {(
+                    [
+                      ['all', 'Toutes'],
+                      ['youtube', 'YouTube'],
+                      ['tiktok', 'TikTok'],
+                    ] as const
+                  ).map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => setSourcePlatform(val)}
+                      className={`whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                        sourcePlatform === val
+                          ? 'bg-white text-black'
+                          : 'text-zinc-400 hover:text-white'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {filteredSources.length === 0 ? (
+              <p className="py-8 text-center text-sm text-zinc-500">
+                {sources.length === 0
+                  ? 'Aucune source enregistrée.'
+                  : 'Aucune source ne correspond au filtre.'}
+              </p>
             ) : (
               <ul className="divide-y divide-zinc-900">
-                {sources.map((source, index) => (
-                  <li key={source.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-white">
-                        {source.title ?? source.source_url}
-                      </p>
-                      <div className="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-400">
-                        <span>{source.platform === 'youtube' ? 'YouTube' : 'TikTok'}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{source.source_type}</span>
-                        {!source.is_active ? (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="text-amber-400">Inactive</span>
-                          </>
-                        ) : null}
-                      </div>
-                    </div>
+                {filteredSources.map(source => {
+                  const fullIndex = sources.findIndex(s => s.id === source.id);
+                  const isEditing = editingId === source.id;
 
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        disabled={index === 0}
-                        onClick={() => void onMoveSource(source.id, 'up')}
-                        aria-label="Monter"
-                        className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-900 hover:text-white disabled:opacity-30"
-                      >
-                        <ChevronUpIcon className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={index === sources.length - 1}
-                        onClick={() => void onMoveSource(source.id, 'down')}
-                        aria-label="Descendre"
-                        className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-900 hover:text-white disabled:opacity-30"
-                      >
-                        <ChevronDownIcon className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void onToggleSource(source.id, !source.is_active)}
-                        className="rounded-lg border border-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-900"
-                      >
-                        {source.is_active ? 'Désactiver' : 'Activer'}
-                      </button>
-                      <a
-                        href={source.source_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        aria-label="Ouvrir la source"
-                        className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-900 hover:text-white"
-                      >
-                        <ExternalLinkIcon className="h-4 w-4" />
-                      </a>
-                      {confirmDeleteId === source.id ? (
+                  return (
+                    <li key={source.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                      <div className="min-w-0 flex-1">
+                        {isEditing ? (
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              autoFocus
+                              value={editingTitle}
+                              onChange={e => setEditingTitle(e.target.value)}
+                              onKeyDown={e => {
+                                if (e.key === 'Enter') void handleSaveTitle(source.id);
+                                if (e.key === 'Escape') setEditingId(null);
+                              }}
+                              className="min-h-[34px] flex-1 rounded-md border border-zinc-700 bg-black px-2.5 py-1 text-sm text-white focus:border-white focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => void handleSaveTitle(source.id)}
+                              aria-label="Enregistrer le titre"
+                              className="flex h-8 w-8 items-center justify-center rounded-md bg-white text-black"
+                            >
+                              <CheckIcon className="h-4 w-4" />
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingId(source.id);
+                              setEditingTitle(source.title ?? '');
+                            }}
+                            title="Cliquer pour renommer"
+                            className="block max-w-full truncate text-left text-sm font-medium text-white hover:text-[#25F4EE]"
+                          >
+                            {source.title ?? source.source_url}
+                          </button>
+                        )}
+                        <div className="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-400">
+                          <span>{source.platform === 'youtube' ? 'YouTube' : 'TikTok'}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{source.source_type}</span>
+                          {!source.is_active ? (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="text-amber-400">Inactive</span>
+                            </>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1">
                         <button
                           type="button"
-                          onClick={() => {
-                            void onDeleteSource(source.id);
-                            setConfirmDeleteId(null);
-                          }}
-                          className="rounded-lg bg-[#FE2C55] px-2.5 py-1 text-xs font-semibold text-white"
+                          disabled={fullIndex <= 0}
+                          onClick={() => void onMoveSource(source.id, 'up')}
+                          aria-label="Monter"
+                          className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-900 hover:text-white disabled:opacity-30"
                         >
-                          Confirmer
+                          <ChevronUpIcon className="h-4 w-4" />
                         </button>
-                      ) : (
                         <button
                           type="button"
-                          onClick={() => setConfirmDeleteId(source.id)}
-                          aria-label="Supprimer la source"
-                          className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-900 hover:text-[#FE2C55]"
+                          disabled={fullIndex >= sources.length - 1}
+                          onClick={() => void onMoveSource(source.id, 'down')}
+                          aria-label="Descendre"
+                          className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-900 hover:text-white disabled:opacity-30"
                         >
-                          <TrashIcon className="h-4 w-4" />
+                          <ChevronDownIcon className="h-4 w-4" />
                         </button>
-                      )}
-                    </div>
-                  </li>
-                ))}
+                        <button
+                          type="button"
+                          onClick={() => void onToggleSource(source.id, !source.is_active)}
+                          className="rounded-lg border border-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-900"
+                        >
+                          {source.is_active ? 'Désactiver' : 'Activer'}
+                        </button>
+                        <a
+                          href={source.source_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          aria-label="Ouvrir la source"
+                          className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-900 hover:text-white"
+                        >
+                          <ExternalLinkIcon className="h-4 w-4" />
+                        </a>
+                        {confirmDeleteId === source.id ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void onDeleteSource(source.id);
+                              setConfirmDeleteId(null);
+                            }}
+                            className="rounded-lg bg-[#FE2C55] px-2.5 py-1 text-xs font-semibold text-white"
+                          >
+                            Confirmer
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(source.id)}
+                            aria-label="Supprimer la source"
+                            className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-900 hover:text-[#FE2C55]"
+                          >
+                            <TrashIcon className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
@@ -426,6 +631,10 @@ export function ProfileScreen({
           </p>
         )}
       </div>
+
+      <footer className="mt-8 border-t border-zinc-900 pt-4 text-center text-xs text-zinc-600 tabular-nums">
+        VideoFeed {appVersion}
+      </footer>
     </div>
   );
 }
