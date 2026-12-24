@@ -167,7 +167,7 @@ export function buildEmbedUrl(
   // YouTube requires a stable origin when its IFrame Player API is enabled.
   // In Capacitor this is normally https://localhost, not the public website origin.
   const originParam =
-    appOrigin && /^https:\/\/[a-z0-9.-]+(?::\\d+)?$/i.test(appOrigin)
+    appOrigin && /^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(appOrigin)
       ? `&origin=${encodeURIComponent(appOrigin)}`
       : '';
 
