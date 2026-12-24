@@ -45,17 +45,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        if: hashFiles('apps/android/package-lock.json') != ''
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: apps/android/package-lock.json
-      - run: npm ci
-        if: hashFiles('apps/android/package-lock.json') != ''
-      - run: npm run typecheck
-        if: hashFiles('apps/android/package-lock.json') != ''
-      - run: npm test -- --runInBand
-        if: hashFiles('apps/android/package-lock.json') != ''
+      # No lockfile is committed yet; do not silently mark mobile checks as passed.
+      - name: Install mobile dependencies
+        run: npm install --no-audit --no-fund
+      - name: Type-check React Native
+        run: npm run typecheck
+      - name: Run mobile unit tests
+        run: npm test -- --runInBand
 
   database:
     runs-on: ubuntu-latest
