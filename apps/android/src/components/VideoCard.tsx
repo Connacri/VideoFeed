@@ -2,6 +2,7 @@ import React, {useMemo} from 'react';
 import {Text, View, useWindowDimensions} from 'react-native';
 import WebView from 'react-native-webview';
 import type {FeedItem} from '../types/feed';
+import {isAllowedProviderNavigationUrl} from '../lib/providerPolicy';
 
 function playerUrl(item: FeedItem): string | null {
   if (item.platform === 'youtube' && item.external_id) {
