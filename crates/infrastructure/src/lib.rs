@@ -1,6 +1,17 @@
 use rusqlite::{Connection, params};
 use uuid::Uuid;
 
+pub struct WatchEventRow<'a> {
+    pub event_id: Uuid,
+    pub user_id: Uuid,
+    pub feed_item_id: Uuid,
+    pub occurred_at: &'a str,
+    pub progress: Option<i32>,
+    pub duration: Option<i32>,
+    pub completed: bool,
+    pub payload_json: &'a str,
+}
+
 pub fn open_database(path: &str) -> rusqlite::Result<Connection> {
     let conn = Connection::open(path)?;
     conn.pragma_update(None, "journal_mode", "WAL")?;
@@ -34,36 +45,26 @@ pub fn open_database(path: &str) -> rusqlite::Result<Connection> {
     Ok(conn)
 }
 
-pub fn insert_watch_event(
-    conn: &Connection,
-    event_id: Uuid,
-    user_id: Uuid,
-    feed_item_id: Uuid,
-    occurred_at: &str,
-    progress: Option<i32>,
-    duration: Option<i32>,
-    completed: bool,
-    payload_json: &str,
-) -> rusqlite::Result<()> {
+pub fn insert_watch_event(conn: &Connection, row: &WatchEventRow<'_>) -> rusqlite::Result<()> {
     let tx = conn.unchecked_transaction()?;
     tx.execute(
         "INSERT OR IGNORE INTO watch_events
          (event_id,user_id,feed_item_id,occurred_at,progress_seconds,duration_seconds,completed)
          VALUES (?1,?2,?3,?4,?5,?6,?7)",
         params![
-            event_id.to_string(),
-            user_id.to_string(),
-            feed_item_id.to_string(),
-            occurred_at,
-            progress,
-            duration,
-            completed
+            row.event_id.to_string(),
+            row.user_id.to_string(),
+            row.feed_item_id.to_string(),
+            row.occurred_at,
+            row.progress,
+            row.duration,
+            row.completed
         ],
     )?;
     tx.execute(
         "INSERT OR IGNORE INTO outbox(event_id,table_name,payload_json,created_at)
          VALUES (?1,'watch_history',?2,?3)",
-        params![event_id.to_string(), payload_json, occurred_at],
+        params![row.event_id.to_string(), row.payload_json, row.occurred_at],
     )?;
     tx.commit()
 }

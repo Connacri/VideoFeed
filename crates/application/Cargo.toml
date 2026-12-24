@@ -5,6 +5,4 @@ edition.workspace = true
 
 [dependencies]
 videofeed-domain = { path = "../domain" }
-serde.workspace = true
-thiserror.workspace = true
 uuid.workspace = true
