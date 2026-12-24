@@ -36,7 +36,13 @@ export function VideoCard({
   const [heartPop, setHeartPop] = useState(false);
 
   const embedUrl = useMemo(
-    () => buildEmbedUrl(item.platform, item.source_type, item.external_id),
+    () =>
+      buildEmbedUrl(
+        item.platform,
+        item.source_type,
+        item.external_id,
+        typeof window !== 'undefined' ? window.location.origin : undefined
+      ),
     [item.platform, item.source_type, item.external_id]
   );
 
@@ -132,9 +138,9 @@ export function VideoCard({
               src={embedUrl}
               title={item.title ?? `${platformName} ${item.external_id}`}
               className="h-full w-full border-0 bg-black"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allow="autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write; web-share"
               allowFullScreen
-              referrerPolicy="strict-origin-when-cross-origin"
+              referrerPolicy="origin"
             />
           </div>
         ) : (
