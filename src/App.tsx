@@ -7,6 +7,7 @@ import {
   PlusIcon,
   UserIcon,
 } from './components/Icons';
+import {registerNativeAuthCallback} from './lib/nativeAuth';
 import {isSupabaseConfigured, supabase} from './lib/supabase';
 import {FavoritesScreen} from './screens/FavoritesScreen';
 import {FeedScreen} from './screens/FeedScreen';
@@ -112,13 +113,21 @@ export default function App() {
 
   useEffect(() => {
     void bootstrapAuth();
-    if (!supabase) return;
+    const cleanupDeepLink = registerNativeAuthCallback(() => {
+      void bootstrapAuth();
+    });
+    if (!supabase) {
+      return cleanupDeepLink;
+    }
     const {
       data: {subscription},
     } = supabase.auth.onAuthStateChange(() => {
       void bootstrapAuth();
     });
-    return () => subscription.unsubscribe();
+    return () => {
+      cleanupDeepLink();
+      subscription.unsubscribe();
+    };
   }, [bootstrapAuth]);
 
   const handleToggleFavorite = useCallback(

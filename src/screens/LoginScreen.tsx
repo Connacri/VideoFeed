@@ -1,4 +1,5 @@
 import {type FormEvent, useState} from 'react';
+import {signInWithGoogle} from '../lib/nativeAuth';
 import {supabase} from '../lib/supabase';
 import {GoogleIcon} from '../components/Icons';
 
@@ -23,22 +24,13 @@ export function LoginScreen({onSignedIn, onClose, isModal = false}: LoginScreenP
     setNotice(null);
     setGoogleLoading(true);
     try {
-      const {error: authError} = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: {
-          redirectTo: window.location.origin + window.location.pathname,
-          queryParams: {
-            access_type: 'offline',
-            prompt: 'select_account',
-          },
-        },
-      });
-      if (authError) {
-        setError(authError.message);
-        setGoogleLoading(false);
+      const errMessage = await signInWithGoogle();
+      if (errMessage) {
+        setError(errMessage);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erreur lors de la connexion Google.');
+    } finally {
       setGoogleLoading(false);
     }
   }

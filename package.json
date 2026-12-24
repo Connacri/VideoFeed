@@ -11,6 +11,11 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@capacitor/android": "7",
+    "@capacitor/app": "7",
+    "@capacitor/browser": "7",
+    "@capacitor/cli": "7",
+    "@capacitor/core": "7",
     "@supabase/supabase-js": "^2.57.0",
     "react": "19.1.0",
     "react-dom": "19.1.0"

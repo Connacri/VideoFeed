@@ -1,15 +1,46 @@
-name: Release Website & Android
+name: Release Website & Android APK
 
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Nom du tag de version (ex: v1.0.0)"
+        required: true
+        default: "v1.0.0"
 
 permissions:
   contents: write
 
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      version_code: ${{ steps.meta.outputs.version_code }}
+    steps:
+      - name: Compute release version
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ github.event.inputs.version }}"
+          else
+            TAG="${{ github.ref_name }}"
+          fi
+          case "$TAG" in
+            v*) ;;
+            *) TAG="v$TAG" ;;
+          esac
+          VERSION="${TAG#v}"
+          CODE=$((1000 + ${{ github.run_number }}))
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "version_code=$CODE" >> "$GITHUB_OUTPUT"
+
   web-release:
+    needs: prepare
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,103 +55,145 @@ jobs:
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || secrets.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.SUPABASE_PUBLISHABLE_KEY || secrets.SUPABASE_ANON_KEY }}
         run: npm run build
       - name: Package website archive
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
-          mkdir -p release-artifacts
-          tar -czf release-artifacts/videofeed-web.tar.gz -C dist .
-          cd release-artifacts
-          sha256sum videofeed-web.tar.gz > WEB-SHA256SUMS.txt
+          mkdir -p release-web
+          tar -czf "release-web/videofeed-web-${VERSION}.tar.gz" -C dist .
+          cd release-web
+          sha256sum "videofeed-web-${VERSION}.tar.gz" > WEB-SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: videofeed-web
-          path: release-artifacts/
+          path: release-web/
 
   android-release:
+    needs: prepare
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check native Android project
-        id: check_android
-        run: |
-          if [ -f "apps/android/android/gradlew" ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Le dossier natif apps/android/android n'est pas encore généré dans le dépôt. Seul le bundle web sera publié dans cette release."
-          fi
       - uses: actions/setup-node@v4
-        if: steps.check_android.outputs.ready == 'true'
         with:
           node-version: 22
-      - uses: dtolnay/rust-toolchain@stable
-        if: steps.check_android.outputs.ready == 'true'
+      - uses: actions/setup-java@v4
         with:
-          targets: aarch64-linux-android
+          distribution: temurin
+          java-version: "21"
       - uses: android-actions/setup-android@v3
-        if: steps.check_android.outputs.ready == 'true'
-      - name: Install NDK
-        if: steps.check_android.outputs.ready == 'true'
-        run: sdkmanager "ndk;27.2.12479018"
-      - name: Install Rust Android linker helper
-        if: steps.check_android.outputs.ready == 'true'
-        run: cargo install cargo-ndk --locked
-      - name: Build Rust core for Android
-        if: steps.check_android.outputs.ready == 'true'
-        run: |
-          cargo ndk -t arm64-v8a \
-            -o apps/android/android/app/src/main/jniLibs \
-            build -p videofeed-core --release
       - name: Validate signing secrets
-        if: steps.check_android.outputs.ready == 'true'
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          test -n "$ANDROID_KEYSTORE_BASE64" || (echo "Missing ANDROID_KEYSTORE_BASE64" && exit 1)
-          test -n "$ANDROID_KEY_ALIAS" || (echo "Missing ANDROID_KEY_ALIAS" && exit 1)
-          test -n "$ANDROID_KEYSTORE_PASSWORD" || (echo "Missing ANDROID_KEYSTORE_PASSWORD" && exit 1)
-          test -n "$ANDROID_KEY_PASSWORD" || (echo "Missing ANDROID_KEY_PASSWORD" && exit 1)
-      - name: Build signed APK
-        if: steps.check_android.outputs.ready == 'true'
-        working-directory: apps/android/android
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "::error::Secret ANDROID_KEYSTORE_BASE64 manquant."; exit 1; }
+          test -n "$ANDROID_KEY_ALIAS" || { echo "::error::Secret ANDROID_KEY_ALIAS manquant."; exit 1; }
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo "::error::Secret ANDROID_KEYSTORE_PASSWORD manquant."; exit 1; }
+          test -n "$ANDROID_KEY_PASSWORD" || { echo "::error::Secret ANDROID_KEY_PASSWORD manquant."; exit 1; }
+      - name: Install dependencies and build web bundle
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || secrets.SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || secrets.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.SUPABASE_PUBLISHABLE_KEY || secrets.SUPABASE_ANON_KEY }}
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+      - name: Generate and configure Capacitor Android project
+        env:
+          APP_VERSION: ${{ needs.prepare.outputs.version }}
+          APP_VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
+        run: |
+          npx cap add android
+          npx cap sync android
+          node scripts/configure-capacitor-android.mjs
+      - name: Decode keystore and build signed release APK
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.SUPABASE_ANON_KEY || secrets.VITE_SUPABASE_ANON_KEY }}
         run: |
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > app/release.keystore
-          ./gradlew assembleRelease
-      - name: Clean decoded keystore
-        if: always() && steps.check_android.outputs.ready == 'true'
-        run: rm -f apps/android/android/app/release.keystore
-      - name: Prepare Android release artifact
-        if: steps.check_android.outputs.ready == 'true'
+          KEYSTORE_FILE="$GITHUB_WORKSPACE/release.keystore"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_FILE"
+          export ANDROID_KEYSTORE_PATH="$KEYSTORE_FILE"
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+      - name: Extract SHA-1 / SHA-256 certificate fingerprints and package APK
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          mkdir -p release-artifacts
-          cp apps/android/android/app/build/outputs/apk/release/*.apk release-artifacts/
-          cd release-artifacts
-          sha256sum *.apk > APK-SHA256SUMS.txt
+          mkdir -p release-apk
+          APK_SOURCE="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK_SOURCE" || { echo "::error::APK release introuvable ou vide."; exit 1; }
+          APK_TARGET="release-apk/videofeed-${VERSION}.apk"
+          cp "$APK_SOURCE" "$APK_TARGET"
+          (cd release-apk && sha256sum "videofeed-${VERSION}.apk" > APK-SHA256SUMS.txt)
+          keytool -list -v \
+            -keystore "$GITHUB_WORKSPACE/release.keystore" \
+            -alias "$ANDROID_KEY_ALIAS" \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            | grep -E "SHA1:|SHA256:" \
+            > release-apk/CERT-FINGERPRINTS.txt
+          {
+            echo "### Empreintes du certificat Android (videofeed-${VERSION}.apk)"
+            echo '```'
+            cat release-apk/CERT-FINGERPRINTS.txt
+            echo '```'
+            echo "### Checksum SHA-256 de l'APK"
+            echo '```'
+            cat release-apk/APK-SHA256SUMS.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Clean temporary keystore
+        if: always()
+        run: rm -f "$GITHUB_WORKSPACE/release.keystore"
       - uses: actions/upload-artifact@v4
-        if: steps.check_android.outputs.ready == 'true'
         with:
           name: videofeed-android-apk
-          path: release-artifacts/
+          path: release-apk/
 
   publish-release:
-    needs: [web-release, android-release]
-    if: always() && startsWith(github.ref, 'refs/tags/v') && needs.web-release.result == 'success'
+    needs: [prepare, web-release, android-release]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
           path: release-downloads
           merge-multiple: true
+      - name: Combine checksums and release notes
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          cat release-downloads/APK-SHA256SUMS.txt release-downloads/WEB-SHA256SUMS.txt > release-downloads/SHA256SUMS.txt
+          {
+            echo "## VideoFeed ${VERSION}"
+            echo ""
+            echo "### Fichiers inclus"
+            echo "- \`videofeed-${VERSION}.apk\` (Android signé, release)"
+            echo "- \`videofeed-web-${VERSION}.tar.gz\` (Website statique)"
+            echo "- \`SHA256SUMS.txt\` (vérification d'intégrité)"
+            echo ""
+            echo "### Empreintes du certificat Android (pour Google Cloud Console)"
+            echo '```'
+            cat release-downloads/CERT-FINGERPRINTS.txt
+            echo '```'
+            echo ""
+            echo "### Checksums SHA-256"
+            echo '```'
+            cat release-downloads/SHA256SUMS.txt
+            echo '```'
+          } > release-notes.md
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          name: "VideoFeed ${{ needs.prepare.outputs.tag }}"
+          body_path: release-notes.md
           generate_release_notes: true
           files: |
-            release-downloads/*
+            release-downloads/videofeed-${{ needs.prepare.outputs.version }}.apk
+            release-downloads/videofeed-web-${{ needs.prepare.outputs.version }}.tar.gz
+            release-downloads/SHA256SUMS.txt
+            release-downloads/CERT-FINGERPRINTS.txt
