@@ -1,38 +1,108 @@
 import React, {useState} from 'react';
-import {Button, Text, TextInput, View} from 'react-native';
+import {
+  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable,
+  ScrollView, Text, TextInput, View,
+} from 'react-native';
 import {supabase} from '../lib/supabase';
 
+type AuthMode = 'login' | 'signup';
+
 export function LoginScreen() {
+  const [mode, setMode] = useState<AuthMode>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
-  async function login() {
+  async function submit() {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail || password.length < 6) {
+      setError('Saisissez un email valide et un mot de passe de 6 caractères minimum.');
+      return;
+    }
     setError(null);
-    const {error: authError} = await supabase.auth.signInWithPassword({email, password});
-    if (authError) setError(authError.message);
+    setNotice(null);
+    setLoading(true);
+    try {
+      if (mode === 'login') {
+        const {error: authError} = await supabase.auth.signInWithPassword({
+          email: normalizedEmail, password,
+        });
+        if (authError) setError(authError.message);
+      } else {
+        const {data, error: authError} = await supabase.auth.signUp({
+          email: normalizedEmail, password,
+        });
+        if (authError) {
+          setError(authError.message);
+        } else if (!data.session) {
+          setNotice('Compte créé. Vérifiez votre email pour confirmer votre inscription.');
+          setMode('login');
+          setPassword('');
+        }
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Une erreur de connexion est survenue.');
+    } finally {
+      setLoading(false);
+    }
   }
 
-  async function loginWithGoogle() {
-    setError(null);
-    const {error: authError} = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: 'videofeed://auth/callback',
-        queryParams: {access_type: 'offline', prompt: 'select_account'},
-      },
-    });
-    if (authError) setError(authError.message);
-  }
-
-  return <View style={{flex: 1, justifyContent: 'center', padding: 24, gap: 12}}>
-    <Text>Connexion VideoFeed</Text>
-    <Button title="Continuer avec Google" onPress={() => { void loginWithGoogle(); }} />
-    <TextInput autoCapitalize="none" keyboardType="email-address" value={email}
-      onChangeText={setEmail} placeholder="Email" />
-    <TextInput secureTextEntry value={password} onChangeText={setPassword}
-      placeholder="Mot de passe" />
-    {error ? <Text>{error}</Text> : null}
-    <Button title="Se connecter" onPress={() => { void login(); }} />
-  </View>;
+  return (
+    <KeyboardAvoidingView style={{flex: 1, backgroundColor: '#000'}}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerStyle={{flexGrow: 1, justifyContent: 'center', padding: 24}}
+        keyboardShouldPersistTaps="handled">
+        <View style={{width: '100%', maxWidth: 440, alignSelf: 'center', gap: 16}}>
+          <View style={{alignItems: 'center', marginBottom: 16}}>
+            <View style={{width: 56, height: 56, borderRadius: 18, backgroundColor: '#fff',
+              alignItems: 'center', justifyContent: 'center'}}>
+              <Text style={{fontSize: 28, color: '#000'}}>▶</Text>
+            </View>
+            <Text style={{color: '#fff', fontSize: 25, fontWeight: '800', marginTop: 18}}>
+              {mode === 'login' ? 'Connexion à VideoFeed' : 'Créer un compte'}
+            </Text>
+            <Text style={{color: '#999', textAlign: 'center', marginTop: 8, lineHeight: 20}}>
+              Connectez-vous pour synchroniser vos favoris et votre historique.
+            </Text>
+          </View>
+          <TextInput value={email} onChangeText={setEmail} placeholder="Adresse email"
+            placeholderTextColor="#777" keyboardType="email-address" autoCapitalize="none"
+            autoComplete="email" textContentType="emailAddress" editable={!loading}
+            style={{minHeight: 52, borderRadius: 10, borderWidth: 1, borderColor: '#333',
+              backgroundColor: '#111', color: '#fff', paddingHorizontal: 16}} />
+          <TextInput value={password} onChangeText={setPassword}
+            placeholder="Mot de passe (6 caractères minimum)" placeholderTextColor="#777"
+            secureTextEntry autoCapitalize="none"
+            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+            textContentType={mode === 'login' ? 'password' : 'newPassword'}
+            editable={!loading} onSubmitEditing={() => void submit()} returnKeyType="go"
+            style={{minHeight: 52, borderRadius: 10, borderWidth: 1, borderColor: '#333',
+              backgroundColor: '#111', color: '#fff', paddingHorizontal: 16}} />
+          {error ? <Text accessibilityRole="alert" style={{color: '#FE2C55'}}>{error}</Text> : null}
+          {notice ? <Text accessibilityRole="status" style={{color: '#25F4EE'}}>{notice}</Text> : null}
+          <Pressable accessibilityRole="button" disabled={loading} onPress={() => void submit()}
+            style={{minHeight: 52, borderRadius: 10, backgroundColor: '#FE2C55',
+              alignItems: 'center', justifyContent: 'center', opacity: loading ? 0.65 : 1}}>
+            {loading ? <ActivityIndicator color="#fff" /> :
+              <Text style={{color: '#fff', fontWeight: '700'}}>
+                {mode === 'login' ? 'Se connecter' : 'Créer mon compte'}
+              </Text>}
+          </Pressable>
+          <View style={{flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6}}>
+            <Text style={{color: '#aaa'}}>
+              {mode === 'login' ? 'Pas encore de compte ?' : 'Déjà inscrit ?'}
+            </Text>
+            <Pressable accessibilityRole="button" disabled={loading}
+              onPress={() => { setMode(mode === 'login' ? 'signup' : 'login'); setError(null); setNotice(null); }}>
+              <Text style={{color: '#FE2C55', fontWeight: '700'}}>
+                {mode === 'login' ? 'Inscription' : 'Connexion'}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
 }
