@@ -385,7 +385,7 @@ export default function App() {
 
   if (!authReady) {
     return (
-      <div className="flex h-[100dvh] w-full flex-col items-center justify-center gap-4 bg-black px-6 text-center">
+      <div className="vf-safe-top-page vf-safe-bottom vf-safe-px-4 flex h-[100dvh] w-full flex-col items-center justify-center gap-4 bg-black text-center">
         <img
           src="./icon-192.png"
           alt="VideoFeed"
@@ -398,7 +398,7 @@ export default function App() {
 
   if (profile && !profile.is_active) {
     return (
-      <div className="flex h-[100dvh] w-full flex-col items-center justify-center gap-3 bg-black px-6 text-center">
+      <div className="vf-safe-top-page vf-safe-bottom vf-safe-px-4 flex h-[100dvh] w-full flex-col items-center justify-center gap-3 bg-black text-center">
         <img
           src="./icon-192.png"
           alt="VideoFeed"
@@ -427,7 +427,7 @@ export default function App() {
       {!isOnline ? (
         <div
           role="status"
-          className="fixed inset-x-0 top-0 z-50 bg-amber-400 px-4 py-1.5 text-center text-xs font-semibold text-black"
+          className="vf-safe-top vf-safe-px-4 fixed inset-x-0 top-0 z-50 bg-amber-400 pb-1.5 text-center text-xs font-semibold text-black"
         >
           Hors connexion · Cache local actif
         </div>
@@ -593,7 +593,7 @@ export default function App() {
       {/* Mobile TikTok 5-slot bottom navigation bar */}
       <nav
         aria-label="Navigation principale"
-        className="grid w-full shrink-0 grid-cols-5 items-center border-t border-white/10 bg-black/95 pt-1 backdrop-blur-md vf-safe-bottom lg:hidden"
+        className="vf-safe-bottom vf-safe-x grid w-full shrink-0 grid-cols-5 items-center border-t border-white/10 bg-black/95 pt-1 backdrop-blur-md lg:hidden"
       >
         <MobileTabButton
           active={activeTab === 'feed'}

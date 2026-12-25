@@ -161,7 +161,7 @@ export function FeedScreen({
   return (
     <div className="relative h-full w-full overflow-hidden bg-black">
       {/* Floating TikTok-style top bar: App Icon | Abonnements · Pour toi | Search */}
-      <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-col items-center gap-2 bg-gradient-to-b from-black/85 via-black/40 to-transparent px-3 pb-5 vf-safe-top sm:px-6">
+      <header className="vf-safe-top vf-safe-px-3 pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-col items-center gap-2 bg-gradient-to-b from-black/85 via-black/40 to-transparent pb-5">
         <div className="flex w-full min-w-0 items-center justify-between gap-2">
           {/* Mobile app icon button (scroll to top / refresh) */}
           <button

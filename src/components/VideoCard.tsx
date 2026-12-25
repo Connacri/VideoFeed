@@ -194,8 +194,8 @@ export function VideoCard({
           <div
             className={`pointer-events-none z-10 flex min-w-0 flex-col gap-1 ${
               isVerticalFrame
-                ? 'absolute right-[72px] bottom-3.5 left-3.5 sm:right-20 sm:bottom-5 sm:left-4'
-                : 'absolute right-[72px] bottom-3.5 left-3.5 sm:right-20 sm:bottom-5 sm:left-4 lg:static lg:w-full lg:px-1'
+                ? 'vf-card-caption-pos absolute'
+                : 'vf-card-caption-pos absolute lg:static lg:w-full lg:px-1'
             }`}
           >
             <div className="flex items-center gap-2 text-sm">
@@ -228,7 +228,7 @@ export function VideoCard({
         </div>
 
         {/* Right-hand TikTok action rail (overlaid right on mobile, beside video frame on desktop) */}
-        <div className="absolute right-2.5 bottom-3 z-20 flex flex-col items-center gap-2 sm:right-3 sm:bottom-5 sm:gap-3 lg:static lg:ml-4 lg:shrink-0 lg:self-end lg:pb-1">
+        <div className="vf-card-rail-pos absolute z-20 flex flex-col items-center gap-2 sm:gap-3 lg:static lg:ml-4 lg:shrink-0 lg:self-end lg:pb-1">
           {/* Creator avatar + quick follow/favorite indicator */}
           <button
             type="button"

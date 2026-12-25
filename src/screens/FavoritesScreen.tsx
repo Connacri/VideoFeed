@@ -16,7 +16,7 @@ export function FavoritesScreen({
 }: FavoritesScreenProps) {
   return (
     <div className="vf-scroll h-full w-full bg-black">
-      <div className="mx-auto flex min-h-full w-full max-w-4xl flex-col px-3 pt-5 pb-8 vf-safe-top sm:px-6">
+      <div className="vf-safe-top-page vf-safe-px-3 mx-auto flex min-h-full w-full max-w-4xl flex-col pb-8">
         <header className="mb-5 border-b border-white/10 px-1 pb-4">
           <h1 className="text-xl font-bold tracking-tight text-white">Favoris</h1>
           <p className="mt-0.5 text-xs text-zinc-400 tabular-nums">

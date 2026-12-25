@@ -164,7 +164,7 @@ export function ProfileScreen({
 
   return (
     <div className="vf-scroll h-full w-full bg-black">
-      <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col px-4 pt-6 pb-8 vf-safe-top sm:px-6">
+      <div className="vf-safe-top-page vf-safe-px-4 mx-auto flex min-h-full w-full max-w-3xl flex-col pb-8">
         {/* Centered TikTok profile header */}
         <div className="flex flex-col items-center text-center">
           <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-full bg-zinc-900 ring-2 ring-white/15">

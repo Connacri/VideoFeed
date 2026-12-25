@@ -17,7 +17,7 @@ export function Toast({message, tone = 'info', onDismiss}: ToastProps) {
   return (
     <div
       role={tone === 'error' ? 'alert' : 'status'}
-      className="pointer-events-none fixed inset-x-0 top-[max(3.75rem,calc(env(safe-area-inset-top)+3.25rem))] z-50 flex justify-center px-4"
+      className="vf-safe-px-4 pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top,0px)+3.75rem)] z-50 flex justify-center"
     >
       <button
         type="button"

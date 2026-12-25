@@ -48,7 +48,7 @@ export function AddSourceModal({open, onClose, onAdd}: AddSourceModalProps) {
       aria-modal="true"
       aria-label="Ajouter une vidéo au flux"
     >
-      <div className="vf-sheet-up max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-white/10 bg-[#121212] px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:rounded-2xl sm:p-6">
+      <div className="vf-sheet-up vf-safe-sheet-bottom vf-safe-px-4 max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-white/10 bg-[#121212] pt-3 sm:rounded-2xl sm:p-6">
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-700 sm:hidden" aria-hidden="true" />
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-bold tracking-tight text-white">Ajouter au flux</h2>

@@ -74,7 +74,7 @@ export function LoginScreen({onSignedIn, onClose, isModal = false}: LoginScreenP
       className={
         isModal
           ? 'fixed inset-0 z-50 flex items-end justify-center bg-black/80 backdrop-blur-sm sm:items-center sm:p-4'
-          : 'flex min-h-full w-full items-center justify-center bg-black px-5 py-8 text-white'
+          : 'vf-safe-top-page vf-safe-bottom vf-safe-px-4 flex min-h-full w-full items-center justify-center bg-black pb-8 text-white'
       }
       role={isModal ? 'dialog' : undefined}
       aria-modal={isModal ? 'true' : undefined}
@@ -83,7 +83,7 @@ export function LoginScreen({onSignedIn, onClose, isModal = false}: LoginScreenP
       <div
         className={`relative w-full max-w-sm text-white ${
           isModal
-            ? 'vf-sheet-up max-h-[90dvh] overflow-y-auto rounded-t-3xl border border-white/10 bg-[#121212] px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:rounded-2xl sm:p-6'
+            ? 'vf-sheet-up vf-safe-sheet-bottom vf-safe-px-4 max-h-[90dvh] overflow-y-auto rounded-t-3xl border border-white/10 bg-[#121212] pt-3 sm:rounded-2xl sm:p-6'
             : ''
         }`}
       >
