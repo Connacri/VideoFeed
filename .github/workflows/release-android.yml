@@ -128,54 +128,67 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: apps/android/package.json
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "17"
       - uses: android-actions/setup-android@v4
         with:
           packages: platform-tools
-      - name: Validate signing secrets
+      - name: Validate signing and Supabase public configuration
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || secrets.SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_ANON_KEY }}
         run: |
           test -n "$ANDROID_KEYSTORE_BASE64" || { echo "::error::Secret ANDROID_KEYSTORE_BASE64 manquant."; exit 1; }
           test -n "$ANDROID_KEY_ALIAS" || { echo "::error::Secret ANDROID_KEY_ALIAS manquant."; exit 1; }
           test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo "::error::Secret ANDROID_KEYSTORE_PASSWORD manquant."; exit 1; }
           test -n "$ANDROID_KEY_PASSWORD" || { echo "::error::Secret ANDROID_KEY_PASSWORD manquant."; exit 1; }
-      - name: Install dependencies and build web bundle
+          test -n "$SUPABASE_URL" || { echo "::error::Secret Supabase URL manquant."; exit 1; }
+          test -n "$SUPABASE_ANON_KEY" || { echo "::error::Secret Supabase anon/publishable key manquant."; exit 1; }
+      - name: Install React Native dependencies and configure public app values
+        working-directory: apps/android
         env:
-          VITE_APP_VERSION: ${{ needs.prepare.outputs.version }}
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || secrets.SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || secrets.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.SUPABASE_PUBLISHABLE_KEY || secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || secrets.SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_ANON_KEY }}
         run: |
           npm install --no-audit --no-fund
-          npm run build
-      - name: Generate and configure Capacitor Android project
+          node ../../scripts/write-rn-build-config.mjs
+      - name: Generate the React Native 0.81 Android host project
+        run: |
+          npx --yes @react-native-community/cli@20 init VideoFeedNative \
+            --version 0.81.0 \
+            --directory "$RUNNER_TEMP/VideoFeedNative" \
+            --package-name com.connacri.videofeed \
+            --skip-install
+          cp -R "$RUNNER_TEMP/VideoFeedNative/android" apps/android/android
+          cp "$RUNNER_TEMP/VideoFeedNative/app.json" apps/android/app.json
+      - name: Configure Android release identity and signing
         env:
           APP_VERSION: ${{ needs.prepare.outputs.version }}
           APP_VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
-        run: |
-          npx cap add android
-          npx cap sync android
-          node scripts/configure-capacitor-android.mjs
-      - name: Decode keystore and build signed release APK
-        env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          KEYSTORE_FILE="$GITHUB_WORKSPACE/release.keystore"
+          KEYSTORE_FILE="$GITHUB_WORKSPACE/apps/android/android/app/release.keystore"
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_FILE"
-          export ANDROID_KEYSTORE_PATH="$KEYSTORE_FILE"
-          cd android
+          node scripts/configure-react-native-android.mjs
+      - name: Build signed React Native APK
+        working-directory: apps/android/android
+        env:
+          ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_FILE: release.keystore
+          ORG_GRADLE_PROJECT_MYAPP_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_MYAPP_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
-      - name: Extract SHA-1 / SHA-256 certificate fingerprints and package APK
+          ./gradlew :app:assembleRelease --no-daemon
+      - name: Extract certificate fingerprints and package APK
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
           VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
@@ -183,19 +196,18 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           mkdir -p release-apk
-          APK_SOURCE="android/app/build/outputs/apk/release/app-release.apk"
-          test -s "$APK_SOURCE" || { echo "::error::APK release introuvable ou vide."; exit 1; }
+          APK_SOURCE="apps/android/android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK_SOURCE" || { echo "::error::APK React Native release introuvable ou vide."; exit 1; }
           APK_TARGET="release-apk/videofeed-${VERSION}.apk"
           cp "$APK_SOURCE" "$APK_TARGET"
           (cd release-apk && sha256sum "videofeed-${VERSION}.apk" > APK-SHA256SUMS.txt)
           keytool -list -v \
-            -keystore "$GITHUB_WORKSPACE/release.keystore" \
+            -keystore "$GITHUB_WORKSPACE/apps/android/android/app/release.keystore" \
             -alias "$ANDROID_KEY_ALIAS" \
             -storepass "$ANDROID_KEYSTORE_PASSWORD" \
-            | grep -E "SHA1:|SHA256:" \
-            > release-apk/CERT-FINGERPRINTS.txt
+            | grep -E "SHA1:|SHA256:" > release-apk/CERT-FINGERPRINTS.txt
           {
-            echo "### APK signé : \`videofeed-${VERSION}.apk\` (versionCode \`${VERSION_CODE}\`)"
+            echo "### APK React Native signé : `videofeed-${VERSION}.apk` (versionCode `${VERSION_CODE}`)"
             echo ""
             echo "### Empreintes du certificat Android"
             echo '```'
@@ -208,7 +220,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Clean temporary keystore
         if: always()
-        run: rm -f "$GITHUB_WORKSPACE/release.keystore"
+        run: rm -f "$GITHUB_WORKSPACE/apps/android/android/app/release.keystore"
       - uses: actions/upload-artifact@v4
         with:
           name: videofeed-android-apk
