@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   AppState,
   FlatList,
+  Pressable,
   Text,
   View,
   type LayoutChangeEvent,
@@ -27,7 +28,6 @@ export function FeedScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeItemId, setActiveItemId] = useState<string | null>(null);
-  const [activeIndex, setActiveIndex] = useState(0);
   const [appState, setAppState] = useState(AppState.currentState);
   const [screenFocused, setScreenFocused] = useState(true);
   const [viewport, setViewport] = useState<Viewport>({width: 0, height: 0});
@@ -75,7 +75,6 @@ export function FeedScreen() {
       const visible = viewableItems.find(token => token.isViewable);
       if (!visible) return;
       setActiveItemId(visible.item.id);
-      if (typeof visible.index === 'number') setActiveIndex(visible.index);
     },
   ).current;
 
@@ -98,7 +97,6 @@ export function FeedScreen() {
       0,
       Math.min(Math.round(event.nativeEvent.contentOffset.y / viewport.height), items.length - 1),
     );
-    setActiveIndex(nextIndex);
     setActiveItemId(items[nextIndex]?.id ?? null);
   }, [items, viewport.height]);
 
@@ -140,6 +138,16 @@ export function FeedScreen() {
         <Text style={{color: '#A1A1AA', fontSize: 13, textAlign: 'center', lineHeight: 20}}>
           {error}
         </Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => void refresh()}
+          style={{
+            marginTop: 18, minHeight: 44, borderRadius: 12,
+            paddingHorizontal: 20, backgroundColor: '#FE2C55',
+            alignItems: 'center', justifyContent: 'center',
+          }}>
+          <Text style={{color: '#fff', fontSize: 13, fontWeight: '800'}}>Réessayer</Text>
+        </Pressable>
       </View>
     );
   }
