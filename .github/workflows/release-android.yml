@@ -163,7 +163,7 @@ jobs:
           npx --yes @react-native-community/cli@20 init VideoFeedNative \
             --version 0.81.0 \
             --directory "$RUNNER_TEMP/VideoFeedNative" \
-            --package-name com.connacri.videofeed \
+            --package-name com.videofeed.app \
             --skip-install
           cp -R "$RUNNER_TEMP/VideoFeedNative/android" apps/android/android
           cp "$RUNNER_TEMP/VideoFeedNative/app.json" apps/android/app.json
@@ -172,6 +172,9 @@ jobs:
           APP_VERSION: ${{ needs.prepare.outputs.version }}
           APP_VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           KEYSTORE_FILE="$GITHUB_WORKSPACE/apps/android/android/app/release.keystore"
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_FILE"
@@ -179,10 +182,9 @@ jobs:
       - name: Build signed React Native APK
         working-directory: apps/android/android
         env:
-          ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_FILE: release.keystore
-          ORG_GRADLE_PROJECT_MYAPP_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ORG_GRADLE_PROJECT_MYAPP_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
           ./gradlew :app:assembleRelease --no-daemon
