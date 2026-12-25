@@ -87,7 +87,7 @@ type Props = {
 export function VideoCard({item, active, width, height}: Props) {
   async function shareVideo() {
     try {
-      await Share.share({message: (item.title ?? 'Vidéo VideoFeed') + '\\n' + item.canonical_url});
+      await Share.share({message: (item.title ?? 'Vidéo VideoFeed') + String.fromCharCode(10) + item.canonical_url});
     } catch {
       // The native share sheet can be dismissed without an error state.
     }
