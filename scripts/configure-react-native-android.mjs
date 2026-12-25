@@ -15,39 +15,13 @@ function matchingBraceEnd(text, openBraceIndex) {
   throw new Error('RN Android template: unmatched Gradle block.');
 }
 
-const signingStart = source.indexOf('signingConfigs {');
-if (signingStart < 0) throw new Error('RN Android template: signingConfigs block not found.');
-const signingOpen = source.indexOf('{', signingStart);
-const signingEnd = matchingBraceEnd(source, signingOpen);
-
-if (!source.slice(signingOpen, signingEnd).includes('release {')) {
-  const releaseSigning = [
-    '        release {',
-    '            storeFile file("release.keystore")',
-    '            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")',
-    '            keyAlias System.getenv("ANDROID_KEY_ALIAS")',
-    '            keyPassword System.getenv("ANDROID_KEY_PASSWORD")',
-    '        }',
-    '',
-  ].join('\\n');
-  source = source.slice(0, signingEnd) + releaseSigning + source.slice(signingEnd);
+function blockBounds(text, marker, from = 0) {
+  const start = text.indexOf(marker, from);
+  if (start < 0) throw new Error('RN Android template: ' + marker + ' block not found.');
+  const open = text.indexOf('{', start);
+  if (open < 0) throw new Error('RN Android template: opening brace not found for ' + marker);
+  return {start, open, end: matchingBraceEnd(text, open)};
 }
-
-const buildTypesStart = source.indexOf('buildTypes {');
-if (buildTypesStart < 0) throw new Error('RN Android template: buildTypes block not found.');
-const releaseStart = source.indexOf('release {', buildTypesStart);
-if (releaseStart < 0) throw new Error('RN Android template: release build type not found.');
-const releaseOpen = source.indexOf('{', releaseStart);
-const releaseEnd = matchingBraceEnd(source, releaseOpen);
-let releaseBlock = source.slice(releaseStart, releaseEnd + 1);
-releaseBlock = releaseBlock.replace(
-  /signingConfig\\s+signingConfigs\\.debug/,
-  'signingConfig signingConfigs.release',
-);
-if (!releaseBlock.includes('signingConfig signingConfigs.release')) {
-  throw new Error('RN Android template: release signing config could not be applied.');
-}
-source = source.slice(0, releaseStart) + releaseBlock + source.slice(releaseEnd + 1);
 
 for (const name of ['ANDROID_KEYSTORE_PASSWORD', 'ANDROID_KEY_ALIAS', 'ANDROID_KEY_PASSWORD']) {
   if (!process.env[name]) throw new Error(name + ' is required to configure release signing.');
@@ -59,7 +33,56 @@ if (!Number.isInteger(versionCode) || versionCode < 1 || !versionName) {
   throw new Error('APP_VERSION_CODE and APP_VERSION are required.');
 }
 
-source = source.replace(/versionCode\\s+\\d+/, 'versionCode ' + versionCode);
-source = source.replace(/versionName\\s+["'][^"']+["']/, 'versionName "' + versionName + '"');
+const signing = blockBounds(source, 'signingConfigs');
+const signingBody = source.slice(signing.open + 1, signing.end);
+if (!/\brelease\s*\{/.test(signingBody)) {
+  const releaseSigning = [
+    '',
+    '        release {',
+    '            storeFile file("release.keystore")',
+    '            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")',
+    '            keyAlias System.getenv("ANDROID_KEY_ALIAS")',
+    '            keyPassword System.getenv("ANDROID_KEY_PASSWORD")',
+    '        }',
+    '',
+  ].join('\n');
+  source = source.slice(0, signing.end) + releaseSigning + source.slice(signing.end);
+}
+
+const buildTypes = blockBounds(source, 'buildTypes');
+const releaseMatch = /\brelease\s*\{/g;
+releaseMatch.lastIndex = buildTypes.open + 1;
+const match = releaseMatch.exec(source);
+if (!match || match.index >= buildTypes.end) {
+  throw new Error('RN Android template: release build type not found.');
+}
+const releaseOpen = source.indexOf('{', match.index);
+const releaseEnd = matchingBraceEnd(source, releaseOpen);
+let releaseBlock = source.slice(match.index, releaseEnd + 1);
+if (/signingConfig\s+signingConfigs\.debug/.test(releaseBlock)) {
+  releaseBlock = releaseBlock.replace(
+    /signingConfig\s+signingConfigs\.debug/,
+    'signingConfig signingConfigs.release',
+  );
+} else if (!/signingConfig\s+signingConfigs\.release/.test(releaseBlock)) {
+  releaseBlock = releaseBlock.replace(
+    /release\s*\{/,
+    'release {\n            signingConfig signingConfigs.release',
+  );
+}
+if (!/signingConfig\s+signingConfigs\.release/.test(releaseBlock)) {
+  throw new Error('RN Android template: release signing config could not be applied.');
+}
+source = source.slice(0, match.index) + releaseBlock + source.slice(releaseEnd + 1);
+
+source = source.replace(/versionCode\s+\d+/, 'versionCode ' + versionCode);
+source = source.replace(/versionName\s+["'][^"']+["']/, 'versionName "' + versionName + '"');
+
+if (!new RegExp('versionCode\\s+' + versionCode + '\\b').test(source)) {
+  throw new Error('RN Android template: versionCode could not be updated.');
+}
+if (!source.includes('versionName "' + versionName + '"')) {
+  throw new Error('RN Android template: versionName could not be updated.');
+}
 
 await writeFile(buildFile, source, 'utf8');
