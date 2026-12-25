@@ -1,4 +1,4 @@
-const PROVIDER_HOSTS = ['youtube.com', 'youtu.be', 'tiktok.com'] as const;
+const PROVIDER_HOSTS = ['youtube.com', 'youtu.be', 'tiktok.com', 'connacri.github.io'] as const;
 
 /**
  * Restricts embedded-player navigation to HTTPS pages owned by supported
