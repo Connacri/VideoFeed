@@ -12,6 +12,7 @@ import {
   type ViewToken,
 } from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import {loadFeed} from '../services/feedRepository';
 import type {FeedItem} from '../types/feed';
 import {VideoCard} from '../components/VideoCard';
@@ -160,7 +161,7 @@ export function FeedScreen() {
   }
 
   return (
-    <View onLayout={handleViewportLayout} style={{flex: 1, backgroundColor: '#000'}}>
+    <SafeAreaView edges={['top', 'left', 'right']} onLayout={handleViewportLayout} style={{flex: 1, backgroundColor: '#000'}}>
       {viewport.height > 0 && viewport.width > 0 ? (
         <FlatList
           ref={listRef}
@@ -213,6 +214,6 @@ export function FeedScreen() {
           <ActivityIndicator color="#22D3EE" />
         </View>
       )}
-    </View>
+    </SafeAreaView>
   );
 }
