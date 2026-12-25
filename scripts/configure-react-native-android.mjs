@@ -124,3 +124,32 @@ const adaptiveIcon = [
 ].join('\n');
 await writeFile(new URL('ic_launcher.xml', adaptiveDir), adaptiveIcon, 'utf8');
 await writeFile(new URL('ic_launcher_round.xml', adaptiveDir), adaptiveIcon, 'utf8');
+
+
+// Add the custom URI callback used by Supabase PKCE Google OAuth to the generated
+// React Native Android host. The project is generated in CI before this script runs.
+const manifestFile = new URL('../apps/android/android/app/src/main/AndroidManifest.xml', import.meta.url);
+let manifest = await readFile(manifestFile, 'utf8');
+const activityPattern = /<activity\\b(?=[^>]*android:name=["'][^"']*MainActivity["'])[^>]*>/s;
+const activityMatch = manifest.match(activityPattern);
+if (!activityMatch) throw new Error('RN Android manifest: MainActivity declaration not found.');
+if (!manifest.includes('android:scheme="videofeed"')) {
+  let activityTag = activityMatch[0];
+  if (!/android:launchMode=/.test(activityTag)) {
+    activityTag = activityTag.replace(/>$/, ' android:launchMode="singleTask">');
+  }
+  manifest = manifest.replace(activityMatch[0], activityTag);
+  const activityStart = manifest.indexOf(activityTag);
+  const activityEnd = manifest.indexOf('</activity>', activityStart);
+  if (activityEnd < 0) throw new Error('RN Android manifest: MainActivity closing tag not found.');
+  const callbackFilter = [
+    '            <intent-filter>',
+    '                <action android:name="android.intent.action.VIEW" />',
+    '                <category android:name="android.intent.category.DEFAULT" />',
+    '                <category android:name="android.intent.category.BROWSABLE" />',
+    '                <data android:scheme="videofeed" android:host="auth" android:pathPrefix="/callback" />',
+    '            </intent-filter>',
+  ].join('\\n');
+  manifest = manifest.slice(0, activityEnd) + callbackFilter + '\\n        ' + manifest.slice(activityEnd);
+  await writeFile(manifestFile, manifest, 'utf8');
+}
