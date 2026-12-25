@@ -123,11 +123,6 @@ export function VideoCard({item, active}: Props) {
           ) : null}
         </View>
       )}
-      {item.title ? (
-        <View pointerEvents="none" style={{position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, backgroundColor: '#0007'}}>
-          <Text style={{color: 'white'}} numberOfLines={2}>{item.title}</Text>
-        </View>
-      ) : null}
     </View>
   );
 }
