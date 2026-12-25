@@ -41,7 +41,6 @@ export function FeedScreen() {
     setScreenFocused(true);
     return () => {
       setScreenFocused(false);
-      setActiveItemId(null);
     };
   }, []));
 
