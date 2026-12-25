@@ -1,14 +1,14 @@
 import 'react-native-url-polyfill/auto';
 import {createClient} from '@supabase/supabase-js';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import {BUILD_CONFIG} from './buildConfig';
 
-// Inject these values through a native-safe env configuration in the generated RN app.
-// Public anon/publishable key only. Never put service_role in a mobile binary.
-const url = process.env.SUPABASE_URL ?? '';
-const anonKey = process.env.SUPABASE_ANON_KEY ?? process.env.SUPABASE_PUBLISHABLE_KEY ?? '';
+// Only the public anon/publishable key belongs in a mobile binary.
+const url = BUILD_CONFIG.supabaseUrl;
+const anonKey = BUILD_CONFIG.supabaseAnonKey;
 
 if (!url || !anonKey) {
-  console.warn('Supabase configuration missing: set SUPABASE_URL and SUPABASE_ANON_KEY (or SUPABASE_PUBLISHABLE_KEY).');
+  console.warn('Supabase configuration missing: Android build must inject the public project URL and anon/publishable key.');
 }
 
 export const supabase = createClient(url || 'https://invalid.local', anonKey || 'missing-key', {
