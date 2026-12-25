@@ -156,7 +156,7 @@ export function FeedScreen() {
           }}>
           <Text style={{color: '#fff', fontSize: 13, fontWeight: '800'}}>Réessayer</Text>
         </Pressable>
-      </View>
+      </SafeAreaView>
     );
   }
 
