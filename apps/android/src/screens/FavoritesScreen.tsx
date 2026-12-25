@@ -2,6 +2,8 @@ import React, {useCallback, useEffect, useState} from 'react';
 import {
   ActivityIndicator, Alert, FlatList, Image, Linking, Pressable, Text, View,
 } from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import {
   loadMyFavorites, removeFavorite, type FavoriteFeedItem,
 } from '../services/feedRepository';
@@ -43,13 +45,13 @@ export function FavoritesScreen() {
   }
 
   if (loading) {
-    return <View style={{flex: 1, backgroundColor: '#000', alignItems: 'center', justifyContent: 'center'}}>
+    return <SafeAreaView edges={['top', 'left', 'right']} style={{flex: 1, backgroundColor: '#000', alignItems: 'center', justifyContent: 'center'}}>
       <ActivityIndicator color="#FE2C55" />
-    </View>;
+    </SafeAreaView>;
   }
 
   return (
-    <View style={{flex: 1, backgroundColor: '#000', paddingTop: 12}}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={{flex: 1, backgroundColor: '#000', paddingTop: 12}}>
       <Text style={{color: '#fff', fontSize: 22, fontWeight: '800', paddingHorizontal: 16, paddingBottom: 12}}>
         Mes favoris
       </Text>
@@ -110,6 +112,6 @@ export function FavoritesScreen() {
           }
         />
       )}
-    </View>
+    </SafeAreaView>
   );
 }

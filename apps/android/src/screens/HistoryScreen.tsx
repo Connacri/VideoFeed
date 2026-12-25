@@ -8,6 +8,8 @@ import {
   Text,
   View,
 } from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import {useFocusEffect} from '@react-navigation/native';
 import {loadFeed, loadMyHistory} from '../services/feedRepository';
 import type {FeedItem, WatchEvent} from '../types/feed';
@@ -48,19 +50,19 @@ export function HistoryScreen() {
 
   if (loading) {
     return (
-      <View style={{
+      <SafeAreaView edges={['top', 'left', 'right']} style={{
         flex: 1, backgroundColor: '#050507', alignItems: 'center', justifyContent: 'center',
       }}>
         <ActivityIndicator color="#25F4EE" size="large" />
         <Text style={{color: '#92929D', fontSize: 13, marginTop: 12}}>
           Chargement de l’historique…
         </Text>
-      </View>
+      </SafeAreaView>
     );
   }
 
   return (
-    <View style={{flex: 1, backgroundColor: '#050507'}}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={{flex: 1, backgroundColor: '#050507'}}>
       <FlatList
         data={rows}
         keyExtractor={row => row.event_id}
@@ -164,6 +166,6 @@ export function HistoryScreen() {
           <Text style={{color: '#FF5A75', fontSize: 12, paddingVertical: 12}}>{error}</Text>
         ) : null}
       />
-    </View>
+    </SafeAreaView>
   );
 }

@@ -39,7 +39,7 @@ where id = '<VOTRE_UUID_AUTH_USER>';
    - **Redirect URLs** : ajoutez :
      - `http://localhost:3000`
      - `https://connacri.github.io/VideoFeed/**`
-     - `videofeed://auth/callback` (pour l'application Android native)
+     - `videofeed://auth/callback` (obligatoire pour le retour OAuth Google dans l'application React Native Android). Le manifeste Android généré en CI déclare automatiquement ce deep link.
 
 ---
 
@@ -80,3 +80,16 @@ Dans **GitHub → Settings → Secrets and variables → Actions** :
    - compile le site web et attache `videofeed-web.tar.gz` + `WEB-SHA256SUMS.txt` à la **GitHub Release** ;
    - compile et signe l'APK Android (`*.apk` + `APK-SHA256SUMS.txt`) **dès que** le projet natif `apps/android/android/gradlew` et les 4 secrets `ANDROID_*` sont présents dans le dépôt.
 3. Tant que le dossier natif React Native `apps/android/android/` n'est pas généré localement (via `npx @react-native-community/cli init`), le workflow publie proprement le bundle web avec un avertissement explicite au lieu de planter.
+
+
+## Google Sign-In dans l'application Android React Native
+
+L'écran de connexion natif expose « Continuer avec Google ». Le flux utilise Supabase OAuth avec PKCE : l'application demande une URL à Supabase, ouvre le navigateur système, reçoit le retour sur videofeed://auth/callback puis échange le code avec exchangeCodeForSession. Le PKCE verifier est conservé par Supabase dans AsyncStorage.
+
+Le manifeste Android est généré en CI ; le script configure-react-native-android.mjs ajoute l'intent-filter du schéma videofeed et le mode singleTask à MainActivity. Aucun Google Client Secret ni clé Supabase service_role n'est embarqué dans l'APK.
+
+Le fournisseur Google doit être activé dans Supabase. Dans Google Cloud, le redirect URI autorisé reste l'URL Supabase /auth/v1/callback. Dans Supabase Authentication > URL Configuration, ajoutez videofeed://auth/callback aux Redirect URLs.
+
+## Safe areas Android
+
+Les écrans de connexion, flux, historique, favoris et profil utilisent SafeAreaView depuis react-native-safe-area-context. Le flux mesure sa hauteur après l'inset supérieur afin que le snap vertical corresponde à la zone réellement visible ; la barre d'onglets conserve l'inset inférieur géré par React Navigation.

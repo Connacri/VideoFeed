@@ -14,6 +14,7 @@ if (!url || !anonKey) {
 export const supabase = createClient(url || 'https://invalid.local', anonKey || 'missing-key', {
   auth: {
     storage: AsyncStorage,
+    flowType: 'pkce',
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,
