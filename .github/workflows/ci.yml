@@ -101,6 +101,15 @@ jobs:
           ANDROID_KEY_ALIAS: ci-release
           ANDROID_KEY_PASSWORD: android
         run: ./gradlew :app:assembleRelease --no-daemon
+      - name: Upload Android APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: videofeed-android-apks
+          path: |
+            apps/android/android/app/build/outputs/apk/debug/app-debug.apk
+            apps/android/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 7
       - name: Remove test signing key
         if: always()
         working-directory: .
