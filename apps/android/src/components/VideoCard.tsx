@@ -4,15 +4,72 @@ import WebView from 'react-native-webview';
 import type {FeedItem} from '../types/feed';
 import {isAllowedProviderNavigationUrl} from '../lib/providerPolicy';
 
-function playerUrl(item: FeedItem): string | null {
-  if (item.platform === 'youtube' && item.external_id) {
-    const id = encodeURIComponent(item.external_id);
-    return `https://www.youtube.com/embed/${id}?playsinline=1&enablejsapi=1&autoplay=1&mute=1&controls=1&rel=0`;
+const APP_ORIGIN = 'https://connacri.github.io';
+
+function playerSource(item: FeedItem) {
+  if (!item.external_id) return null;
+
+  if (item.platform === 'youtube') {
+    const videoId = JSON.stringify(item.external_id);
+    const html = `<!doctype html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <style>html,body,#player{width:100%;height:100%;margin:0;background:#000;overflow:hidden}</style>
+</head>
+<body>
+  <div id="player"></div>
+  <script>
+    var tag = document.createElement('script');
+    tag.src = 'https://www.youtube.com/iframe_api';
+    document.head.appendChild(tag);
+    function onYouTubeIframeAPIReady() {
+      new YT.Player('player', {
+        width: '100%',
+        height: '100%',
+        videoId: ${videoId},
+        playerVars: {
+          autoplay: 1,
+          controls: 1,
+          enablejsapi: 1,
+          playsinline: 1,
+          rel: 0,
+          origin: ${JSON.stringify(APP_ORIGIN)}
+        },
+        events: {
+          onReady: function(event) {
+            event.target.mute();
+            event.target.playVideo();
+          }
+        }
+      });
+    }
+  </script>
+</body>
+</html>`;
+    return {html, baseUrl: `${APP_ORIGIN}/VideoFeed/`};
   }
-  if (item.platform === 'tiktok' && item.external_id) {
+
+  if (item.platform === 'tiktok') {
     const id = encodeURIComponent(item.external_id);
-    return `https://www.tiktok.com/player/v1/${id}?controls=1&autoplay=1`;
+    const html = `<!doctype html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <style>html,body,iframe{width:100%;height:100%;margin:0;border:0;background:#000;overflow:hidden}</style>
+</head>
+<body>
+  <iframe
+    src="https://www.tiktok.com/player/v1/${id}?autoplay=1&controls=1"
+    title="TikTok video player"
+    allow="autoplay; fullscreen"
+    allowfullscreen
+  ></iframe>
+</body>
+</html>`;
+    return {html, baseUrl: `${APP_ORIGIN}/VideoFeed/`};
   }
+
   return null;
 }
 
@@ -22,23 +79,26 @@ type Props = {
 };
 
 /**
- * React Native owns the feed UI and lifecycle. The WebView exists only while
- * this card is the single visible item, and hosts the provider's official
- * embedded player (YouTube IFrame API or TikTok Embed Player).
+ * React Native owns the feed UI and lifecycle. This WebView exists only while
+ * the card is the single visible item and hosts the official provider embed.
  */
 export function VideoCard({item, active}: Props) {
   const {height, width} = useWindowDimensions();
-  const uri = useMemo(() => playerUrl(item), [item.platform, item.external_id]);
+  const source = useMemo(
+    () => playerSource(item),
+    [item.platform, item.external_id],
+  );
 
   return (
     <View style={{height, width, backgroundColor: '#000'}}>
-      {active && uri ? (
+      {active && source ? (
         <WebView
           key={`${item.platform}:${item.external_id}`}
-          source={{uri}}
+          source={source}
           javaScriptEnabled
           domStorageEnabled
           allowsInlineMediaPlayback
+          allowsFullscreenVideo
           mediaPlaybackRequiresUserAction={false}
           originWhitelist={['https://*']}
           setSupportMultipleWindows={false}
@@ -56,7 +116,7 @@ export function VideoCard({item, active}: Props) {
               style={{width: '100%', height: '100%', position: 'absolute'}}
             />
           ) : null}
-          {!uri ? (
+          {!source ? (
             <Text style={{color: 'white', padding: 24, textAlign: 'center'}}>
               Cette source nécessite une intégration de profil ou de playlist.
             </Text>
