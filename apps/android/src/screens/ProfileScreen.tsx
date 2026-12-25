@@ -1,6 +1,7 @@
 import React, {useState} from 'react';
 import {ActivityIndicator, Alert, Pressable, Text, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import type {Session} from '@supabase/supabase-js';
 import {supabase} from '../lib/supabase';
 
