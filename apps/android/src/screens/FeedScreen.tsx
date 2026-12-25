@@ -161,7 +161,8 @@ export function FeedScreen() {
   }
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} onLayout={handleViewportLayout} style={{flex: 1, backgroundColor: '#000'}}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={{flex: 1, backgroundColor: '#000'}}>
+      <View onLayout={handleViewportLayout} style={{flex: 1, backgroundColor: '#000'}}>
       {viewport.height > 0 && viewport.width > 0 ? (
         <FlatList
           ref={listRef}
@@ -214,6 +215,7 @@ export function FeedScreen() {
           <ActivityIndicator color="#22D3EE" />
         </View>
       )}
+      </View>
     </SafeAreaView>
   );
 }
