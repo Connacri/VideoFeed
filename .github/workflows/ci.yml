@@ -68,7 +68,7 @@ jobs:
           npx --yes @react-native-community/cli@20 init VideoFeedNative \
             --version 0.81.0 \
             --directory "$RUNNER_TEMP/VideoFeedNative" \
-            --package-name com.connacri.videofeed \
+            --package-name com.videofeed.app \
             --skip-install
           cp -R "$RUNNER_TEMP/VideoFeedNative/android" apps/android/android
           cp "$RUNNER_TEMP/VideoFeedNative/app.json" apps/android/app.json
