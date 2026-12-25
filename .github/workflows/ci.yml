@@ -54,6 +54,57 @@ jobs:
         run: npm run typecheck
       - name: Run mobile unit tests
         run: npm test -- --runInBand
+      - name: Set up Java and Android SDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - name: Generate React Native Android host
+        working-directory: .
+        run: |
+          npx --yes @react-native-community/cli@20 init VideoFeedNative \
+            --version 0.81.0 \
+            --directory "$RUNNER_TEMP/VideoFeedNative" \
+            --package-name com.videofeed.app \
+            --skip-install
+          cp -R "$RUNNER_TEMP/VideoFeedNative/android" apps/android/android
+          cp "$RUNNER_TEMP/VideoFeedNative/app.json" apps/android/app.json
+      - name: Build native Android debug APK
+        working-directory: apps/android/android
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug --no-daemon
+      - name: Configure test release signing
+        working-directory: .
+        env:
+          APP_VERSION: "0.1.0"
+          APP_VERSION_CODE: "1"
+          ANDROID_KEYSTORE_PASSWORD: android
+          ANDROID_KEY_ALIAS: ci-release
+          ANDROID_KEY_PASSWORD: android
+        run: |
+          keytool -genkeypair -v \
+            -keystore "$GITHUB_WORKSPACE/apps/android/android/app/release.keystore" \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            -keypass "$ANDROID_KEY_PASSWORD" \
+            -alias "$ANDROID_KEY_ALIAS" \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=VideoFeed CI"
+          node scripts/configure-react-native-android.mjs
+      - name: Build signed Android release APK
+        working-directory: apps/android/android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: android
+          ANDROID_KEY_ALIAS: ci-release
+          ANDROID_KEY_PASSWORD: android
+        run: ./gradlew :app:assembleRelease --no-daemon
+      - name: Remove test signing key
+        if: always()
+        working-directory: .
+        run: rm -f apps/android/android/app/release.keystore
 
   database:
     runs-on: ubuntu-latest
