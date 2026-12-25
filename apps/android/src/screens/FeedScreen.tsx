@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
 import {SafeAreaView} from 'react-native-safe-area-context';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import {loadFeed} from '../services/feedRepository';
 import type {FeedItem} from '../types/feed';
 import {VideoCard} from '../components/VideoCard';
@@ -123,20 +124,20 @@ export function FeedScreen() {
 
   if (loading) {
     return (
-      <View onLayout={handleViewportLayout} style={{
+      <SafeAreaView edges={['top', 'left', 'right']} onLayout={handleViewportLayout} style={{
         flex: 1, backgroundColor: '#000', alignItems: 'center', justifyContent: 'center',
       }}>
         <ActivityIndicator color="#22D3EE" size="large" />
         <Text style={{color: '#8B8B96', fontSize: 13, marginTop: 14}}>
           Chargement du flux…
         </Text>
-      </View>
+      </SafeAreaView>
     );
   }
 
   if (error) {
     return (
-      <View onLayout={handleViewportLayout} style={{
+      <SafeAreaView edges={['top', 'left', 'right']} onLayout={handleViewportLayout} style={{
         flex: 1, backgroundColor: '#000', alignItems: 'center',
         justifyContent: 'center', paddingHorizontal: 28,
       }}>
@@ -162,7 +163,7 @@ export function FeedScreen() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={{flex: 1, backgroundColor: '#000'}}>
-      <View onLayout={handleViewportLayout} style={{flex: 1, backgroundColor: '#000'}}>
+      <SafeAreaView edges={['top', 'left', 'right']} onLayout={handleViewportLayout} style={{flex: 1, backgroundColor: '#000'}}>
       {viewport.height > 0 && viewport.width > 0 ? (
         <FlatList
           ref={listRef}
