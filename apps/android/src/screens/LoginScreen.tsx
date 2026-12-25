@@ -1,5 +1,5 @@
-import React, {useState} from 'react';
-import {ActivityIndicator, Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text, TextInput, View} from 'react-native';
+import React, {useEffect, useState} from 'react';
+import {ActivityIndicator, AppState, Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text, TextInput, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {supabase} from '../lib/supabase';
 
@@ -14,6 +14,13 @@ export function LoginScreen() {
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') setGoogleLoading(false);
+    });
+    return () => subscription.remove();
+  }, []);
 
   async function signInWithGoogle() {
     setError(null); setNotice(null); setGoogleLoading(true);
@@ -57,7 +64,7 @@ export function LoginScreen() {
   }
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={{flex: 1, backgroundColor: '#000'}}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={{flex: 1, backgroundColor: '#000'}}>
       <KeyboardAvoidingView style={{flex: 1, backgroundColor: '#000'}} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={{flexGrow: 1, justifyContent: 'center', padding: 24}} keyboardShouldPersistTaps="handled">
           <View style={{width: '100%', maxWidth: 440, alignSelf: 'center', gap: 16}}>
