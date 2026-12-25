@@ -385,22 +385,32 @@ export default function App() {
 
   if (!authReady) {
     return (
-      <div className="flex h-[100dvh] items-center justify-center bg-black text-sm text-zinc-400">
-        Initialisation de VideoFeed…
+      <div className="flex h-[100dvh] w-full flex-col items-center justify-center gap-4 bg-black px-6 text-center">
+        <img
+          src="./icon-192.png"
+          alt="VideoFeed"
+          className="h-16 w-16 rounded-2xl object-cover shadow-lg ring-1 ring-white/10"
+        />
+        <p className="text-sm font-medium text-zinc-400">Initialisation de VideoFeed…</p>
       </div>
     );
   }
 
   if (profile && !profile.is_active) {
     return (
-      <div className="flex h-[100dvh] flex-col items-center justify-center gap-3 bg-black px-6 text-center">
+      <div className="flex h-[100dvh] w-full flex-col items-center justify-center gap-3 bg-black px-6 text-center">
+        <img
+          src="./icon-192.png"
+          alt="VideoFeed"
+          className="mb-1 h-14 w-14 rounded-2xl object-cover ring-1 ring-white/10"
+        />
         <h1 className="text-lg font-bold text-white">Compte désactivé</h1>
-        <p className="text-sm text-zinc-400">Votre accès à VideoFeed a été suspendu.</p>
+        <p className="max-w-xs text-sm text-zinc-400">Votre accès à VideoFeed a été suspendu.</p>
         {isSupabaseConfigured ? (
           <button
             type="button"
             onClick={() => void handleSignOut()}
-            className="mt-2 rounded-lg border border-zinc-700 px-4 py-2 text-sm text-white hover:bg-zinc-900"
+            className="mt-2 min-h-[44px] rounded-xl border border-white/15 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-zinc-900"
           >
             Se déconnecter
           </button>
@@ -412,14 +422,14 @@ export default function App() {
   const canAdmin = profile?.role === 'admin';
 
   return (
-    <div className="flex h-[100dvh] w-full flex-col bg-black text-white lg:flex-row">
-      {/* Offline banner */}
+    <div className="flex h-[100dvh] max-h-[100dvh] w-full max-w-[100vw] flex-col overflow-hidden bg-black text-white lg:flex-row">
+      {/* Offline notice banner */}
       {!isOnline ? (
         <div
           role="status"
-          className="fixed inset-x-0 top-0 z-50 bg-amber-500 px-4 py-1 text-center text-xs font-semibold text-black"
+          className="fixed inset-x-0 top-0 z-50 bg-amber-400 px-4 py-1.5 text-center text-xs font-semibold text-black"
         >
-          Hors connexion · Cache local actif (la lecture vidéo nécessite Internet)
+          Hors connexion · Cache local actif
         </div>
       ) : null}
 
@@ -429,67 +439,96 @@ export default function App() {
         onDismiss={() => setToast(null)}
       />
 
-      {/* Desktop TikTok Web left sidebar */}
+      {/* Desktop TikTok-style left navigation sidebar */}
       <aside
         aria-label="Navigation latérale"
-        className="hidden lg:flex lg:w-60 lg:shrink-0 lg:flex-col lg:justify-between lg:border-r lg:border-white/10 lg:bg-black lg:px-3 lg:py-5"
+        className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:justify-between lg:border-r lg:border-white/10 lg:bg-black lg:px-4 lg:py-5"
       >
-        <div className="flex flex-col gap-6">
-          <div className="flex items-center gap-2.5 px-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-black shadow-[-2.5px_0_0_0_#25F4EE,2.5px_0_0_0_#FE2C55]">
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M8 5v14l11-7z" />
-              </svg>
-            </div>
-            <span className="text-xl font-extrabold tracking-tight text-white">VideoFeed</span>
-          </div>
+        <div className="flex min-h-0 flex-col gap-7">
+          <button
+            type="button"
+            onClick={() => setActiveTab('feed')}
+            className="flex items-center gap-3 rounded-xl px-2 py-1 text-left transition hover:bg-white/5"
+          >
+            <img
+              src="./icon-192.png"
+              alt="VideoFeed"
+              className="h-9 w-9 shrink-0 rounded-xl object-cover ring-1 ring-white/15"
+            />
+            <span className="truncate text-xl font-extrabold tracking-tight text-white">
+              VideoFeed
+            </span>
+          </button>
 
-          <nav className="flex flex-col gap-1">
+          <nav className="flex flex-col gap-1.5">
             <SidebarItem
               active={activeTab === 'feed'}
               label="Pour toi"
-              icon={<HomeIcon className="h-6 w-6" filled={activeTab === 'feed'} />}
+              icon={<HomeIcon className="h-6 w-6 shrink-0" filled={activeTab === 'feed'} />}
               onClick={() => handleSelectTab('feed')}
             />
             <SidebarItem
               active={activeTab === 'history'}
               label="Historique"
-              icon={<HistoryIcon className="h-6 w-6" />}
+              icon={<HistoryIcon className="h-6 w-6 shrink-0" />}
               onClick={() => handleSelectTab('history')}
             />
             <SidebarItem
               active={activeTab === 'favorites'}
               label="Favoris"
-              icon={<BookmarkIcon className="h-6 w-6" filled={activeTab === 'favorites'} />}
+              icon={<BookmarkIcon className="h-6 w-6 shrink-0" filled={activeTab === 'favorites'} />}
               onClick={() => handleSelectTab('favorites')}
             />
             {canAdmin ? (
               <SidebarItem
                 active={false}
                 label="Ajouter"
-                icon={<PlusIcon className="h-6 w-6" />}
+                icon={<PlusIcon className="h-6 w-6 shrink-0" />}
                 onClick={() => setAddModalOpen(true)}
               />
             ) : null}
             <SidebarItem
               active={activeTab === 'profile'}
               label="Profil"
-              icon={<UserIcon className="h-6 w-6" filled={activeTab === 'profile'} />}
+              icon={<UserIcon className="h-6 w-6 shrink-0" filled={activeTab === 'profile'} />}
               onClick={() => handleSelectTab('profile')}
             />
           </nav>
         </div>
 
-        <div className="px-3">
+        <div className="border-t border-white/10 pt-4">
           {profile ? (
-            <p className="truncate text-xs font-medium text-zinc-400">
-              {profile.display_name || profile.email}
-            </p>
+            <button
+              type="button"
+              onClick={() => handleSelectTab('profile')}
+              className="flex w-full min-w-0 items-center gap-2.5 rounded-xl px-2 py-2 text-left transition hover:bg-white/5"
+            >
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-900 text-xs font-bold text-white ring-1 ring-white/10">
+                {profile.avatar_url ? (
+                  <img
+                    src={profile.avatar_url}
+                    alt={profile.display_name || profile.email}
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  (profile.display_name || profile.email || 'VF').slice(0, 2).toUpperCase()
+                )}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold text-white">
+                  {profile.display_name || profile.email}
+                </span>
+                <span className="block truncate text-xs text-zinc-500">
+                  {profile.role === 'admin' ? 'Administrateur' : 'Membre'}
+                </span>
+              </span>
+            </button>
           ) : (
             <button
               type="button"
               onClick={() => setLoginModalOpen(true)}
-              className="min-h-[42px] w-full rounded-lg bg-[#FE2C55] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#e5264c]"
+              className="min-h-[44px] w-full rounded-xl bg-[#FE2C55] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#e5264c] active:scale-[0.98]"
             >
               Se connecter
             </button>
@@ -497,8 +536,8 @@ export default function App() {
         </div>
       </aside>
 
-      {/* Main content area */}
-      <main className="min-h-0 flex-1 overflow-hidden">
+      {/* Main viewport region */}
+      <main className="relative min-h-0 min-w-0 w-full flex-1 overflow-hidden">
         {activeTab === 'feed' || !profile ? (
           <FeedScreen
             items={feedItems}
@@ -551,21 +590,21 @@ export default function App() {
         )}
       </main>
 
-      {/* Mobile TikTok 5-slot bottom tab bar with center cyan/rose + button */}
+      {/* Mobile TikTok 5-slot bottom navigation bar */}
       <nav
         aria-label="Navigation principale"
-        className="grid h-16 shrink-0 grid-cols-5 items-center border-t border-white/10 bg-black pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="grid w-full shrink-0 grid-cols-5 items-center border-t border-white/10 bg-black/95 pt-1 backdrop-blur-md vf-safe-bottom lg:hidden"
       >
         <MobileTabButton
           active={activeTab === 'feed'}
           label="Accueil"
-          icon={<HomeIcon className="h-6 w-6" filled={activeTab === 'feed'} />}
+          icon={<HomeIcon className="h-[22px] w-[22px] shrink-0" filled={activeTab === 'feed'} />}
           onClick={() => handleSelectTab('feed')}
         />
         <MobileTabButton
           active={activeTab === 'history'}
           label="Historique"
-          icon={<HistoryIcon className="h-6 w-6" />}
+          icon={<HistoryIcon className="h-[22px] w-[22px] shrink-0" />}
           onClick={() => handleSelectTab('history')}
         />
         <button
@@ -580,7 +619,7 @@ export default function App() {
             }
           }}
           aria-label={!profile ? 'Se connecter' : canAdmin ? 'Ajouter une vidéo' : 'Favoris'}
-          className="flex h-full items-center justify-center"
+          className="flex min-h-[48px] w-full items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
         >
           <span className="vf-create-btn">
             <PlusIcon className="h-4 w-4" />
@@ -589,13 +628,13 @@ export default function App() {
         <MobileTabButton
           active={activeTab === 'favorites'}
           label="Favoris"
-          icon={<BookmarkIcon className="h-6 w-6" filled={activeTab === 'favorites'} />}
+          icon={<BookmarkIcon className="h-[22px] w-[22px] shrink-0" filled={activeTab === 'favorites'} />}
           onClick={() => handleSelectTab('favorites')}
         />
         <MobileTabButton
           active={activeTab === 'profile'}
-          label={profile ? 'Profil' : 'Connexion'}
-          icon={<UserIcon className="h-6 w-6" filled={activeTab === 'profile'} />}
+          label={profile ? 'Profil' : 'Compte'}
+          icon={<UserIcon className="h-[22px] w-[22px] shrink-0" filled={activeTab === 'profile'} />}
           onClick={() => handleSelectTab('profile')}
         />
       </nav>
@@ -632,12 +671,13 @@ function MobileTabButton({active, label, icon, onClick}: NavButtonProps) {
     <button
       type="button"
       onClick={onClick}
-      className={`flex h-full min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition ${
+      aria-current={active ? 'page' : undefined}
+      className={`flex min-h-[48px] w-full min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-semibold tracking-tight transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
         active ? 'text-white' : 'text-zinc-500 hover:text-zinc-300'
       }`}
     >
       {icon}
-      <span className="whitespace-nowrap">{label}</span>
+      <span className="max-w-full truncate whitespace-nowrap leading-none">{label}</span>
     </button>
   );
 }
@@ -647,14 +687,15 @@ function SidebarItem({active, label, icon, onClick}: NavButtonProps) {
     <button
       type="button"
       onClick={onClick}
-      className={`flex min-h-[48px] w-full items-center gap-3 rounded-lg px-3 text-[15px] font-semibold transition ${
+      aria-current={active ? 'page' : undefined}
+      className={`flex min-h-[48px] w-full min-w-0 items-center gap-3.5 rounded-xl px-3 text-[15px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
         active
-          ? 'text-[#FE2C55] bg-white/5'
-          : 'text-zinc-200 hover:bg-white/5 hover:text-white'
+          ? 'bg-white/[0.08] text-[#FE2C55]'
+          : 'text-zinc-200 hover:bg-white/[0.05] hover:text-white'
       }`}
     >
       {icon}
-      <span className="whitespace-nowrap">{label}</span>
+      <span className="truncate whitespace-nowrap">{label}</span>
     </button>
   );
 }

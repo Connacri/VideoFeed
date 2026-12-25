@@ -43,26 +43,26 @@ export function AddSourceModal({open, onClose, onAdd}: AddSourceModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 backdrop-blur-sm sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Ajouter une vidéo au flux"
     >
-      <div className="w-full max-w-md rounded-t-3xl border border-white/10 bg-[#121212] p-6 sm:rounded-2xl">
-        <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-zinc-700 sm:hidden" />
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-white">Ajouter au flux</h2>
+      <div className="vf-sheet-up max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-white/10 bg-[#121212] px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:rounded-2xl sm:p-6">
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-700 sm:hidden" aria-hidden="true" />
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-lg font-bold tracking-tight text-white">Ajouter au flux</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Fermer"
-            className="flex h-10 w-10 items-center justify-center rounded-full text-zinc-400 transition hover:bg-zinc-800 hover:text-white"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-zinc-400 transition hover:bg-zinc-800 hover:text-white"
           >
             <CloseIcon className="h-5 w-5" />
           </button>
         </div>
 
-        <p className="mt-1 text-xs text-zinc-400">
+        <p className="mt-1 text-xs leading-relaxed text-zinc-400">
           Collez un lien HTTPS YouTube (vidéo, Short, playlist) ou TikTok (vidéo).
         </p>
 
@@ -74,19 +74,19 @@ export function AddSourceModal({open, onClose, onAdd}: AddSourceModalProps) {
             value={url}
             onChange={e => setUrl(e.target.value)}
             placeholder="https://www.tiktok.com/@.../video/... ou https://youtu.be/..."
-            className="min-h-[46px] w-full rounded-xl border border-zinc-800 bg-black px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:border-white focus:outline-none"
+            className="min-h-[48px] w-full min-w-0 rounded-xl border border-white/10 bg-black px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:border-white focus:outline-none"
           />
           <input
             type="text"
             value={title}
             onChange={e => setTitle(e.target.value)}
             placeholder="Titre ou légende (facultatif)"
-            className="min-h-[46px] w-full rounded-xl border border-zinc-800 bg-black px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:border-white focus:outline-none"
+            className="min-h-[48px] w-full min-w-0 rounded-xl border border-white/10 bg-black px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:border-white focus:outline-none"
           />
 
           {preview ? (
             preview.ok ? (
-              <div className="rounded-xl border border-zinc-800 bg-black/70 px-3.5 py-2.5 text-xs text-zinc-300">
+              <div className="rounded-xl border border-white/10 bg-black/70 px-3.5 py-2.5 text-xs text-zinc-300">
                 <span>Source détectée : </span>
                 <strong className="text-white">
                   {preview.data.platform === 'youtube' ? 'YouTube' : 'TikTok'}
@@ -106,7 +106,7 @@ export function AddSourceModal({open, onClose, onAdd}: AddSourceModalProps) {
           <button
             type="submit"
             disabled={submitting || (preview !== null && !preview.ok)}
-            className="mt-2 min-h-[48px] w-full rounded-xl bg-[#FE2C55] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#e5264c] disabled:opacity-45"
+            className="mt-2 min-h-[48px] w-full rounded-xl bg-[#FE2C55] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#e5264c] active:scale-[0.98] disabled:opacity-45"
           >
             {submitting ? 'Publication…' : 'Publier dans le flux'}
           </button>

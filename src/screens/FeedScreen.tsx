@@ -160,21 +160,39 @@ export function FeedScreen({
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-black">
-      {/* Floating transparent TikTok top bar: Abonnements | Pour toi + Search */}
-      <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-col items-center gap-2 bg-gradient-to-b from-black/80 via-black/35 to-transparent px-4 pt-3 pb-6 sm:px-6">
-        <div className="flex w-full items-center justify-between">
-          <div className="w-10 shrink-0" aria-hidden="true" />
+      {/* Floating TikTok-style top bar: App Icon | Abonnements · Pour toi | Search */}
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-col items-center gap-2 bg-gradient-to-b from-black/85 via-black/40 to-transparent px-3 pb-5 vf-safe-top sm:px-6">
+        <div className="flex w-full min-w-0 items-center justify-between gap-2">
+          {/* Mobile app icon button (scroll to top / refresh) */}
+          <button
+            type="button"
+            onClick={() => {
+              if (activeIndex === 0) {
+                onRefresh();
+              } else {
+                scrollToIndex(0);
+              }
+            }}
+            aria-label="VideoFeed — retour en haut"
+            className="pointer-events-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition active:scale-95 lg:invisible"
+          >
+            <img
+              src="./icon-192.png"
+              alt="VideoFeed"
+              className="h-8 w-8 rounded-lg object-cover ring-1 ring-white/20"
+            />
+          </button>
 
           {searchOpen ? (
-            <div className="pointer-events-auto flex w-full max-w-sm items-center gap-2 rounded-full bg-zinc-900/90 px-3.5 py-1.5 backdrop-blur-md">
+            <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-2 rounded-full border border-white/15 bg-zinc-900/90 px-3 py-1.5 backdrop-blur-md sm:max-w-sm">
               <SearchIcon className="h-4 w-4 shrink-0 text-zinc-400" />
               <input
                 type="search"
                 autoFocus
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                placeholder="Rechercher une vidéo…"
-                className="w-full bg-transparent text-sm text-white placeholder:text-zinc-400 focus:outline-none"
+                placeholder="Rechercher…"
+                className="min-w-0 flex-1 bg-transparent text-sm text-white placeholder:text-zinc-400 focus:outline-none"
               />
               <button
                 type="button"
@@ -184,35 +202,35 @@ export function FeedScreen({
                   setSearchOpen(false);
                 }}
                 aria-label="Fermer la recherche"
-                className="text-zinc-400 hover:text-white"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-zinc-400 transition hover:bg-white/10 hover:text-white"
               >
                 <CloseIcon className="h-4 w-4" />
               </button>
             </div>
           ) : (
-            <div className="pointer-events-auto flex items-center gap-5">
+            <div className="pointer-events-auto flex min-w-0 items-center gap-4 sm:gap-5">
               <button
                 type="button"
                 onClick={() => setFeedMode('following')}
-                className={`relative whitespace-nowrap pb-1.5 text-[15px] transition ${
+                className={`relative whitespace-nowrap pb-1.5 text-[14px] transition sm:text-[15px] ${
                   feedMode === 'following'
-                    ? 'font-bold text-white'
-                    : 'font-semibold text-white/60 hover:text-white/90'
+                    ? 'font-bold text-white drop-shadow'
+                    : 'font-semibold text-white/65 hover:text-white/95'
                 }`}
               >
-                Abonnements
+                Favoris
                 {feedMode === 'following' ? (
-                  <span className="absolute right-3 bottom-0 left-3 h-[2.5px] rounded-full bg-white" />
+                  <span className="absolute right-2 bottom-0 left-2 h-[2.5px] rounded-full bg-white" />
                 ) : null}
               </button>
-              <span className="h-3 w-px bg-white/25" aria-hidden="true" />
+              <span className="h-3 w-px shrink-0 bg-white/30" aria-hidden="true" />
               <button
                 type="button"
                 onClick={() => setFeedMode('foryou')}
-                className={`relative whitespace-nowrap pb-1.5 text-[15px] transition ${
+                className={`relative whitespace-nowrap pb-1.5 text-[14px] transition sm:text-[15px] ${
                   feedMode === 'foryou'
-                    ? 'font-bold text-white'
-                    : 'font-semibold text-white/60 hover:text-white/90'
+                    ? 'font-bold text-white drop-shadow'
+                    : 'font-semibold text-white/65 hover:text-white/95'
                 }`}
               >
                 Pour toi
@@ -227,7 +245,7 @@ export function FeedScreen({
             type="button"
             onClick={() => setSearchOpen(prev => !prev)}
             aria-label="Rechercher et filtrer"
-            className="pointer-events-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition hover:bg-white/10"
+            className="pointer-events-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition hover:bg-white/10 active:scale-95"
           >
             <SearchIcon className="h-5 w-5" />
           </button>
@@ -235,7 +253,7 @@ export function FeedScreen({
 
         {/* Platform filter segmented control shown when search/filter is open */}
         {searchOpen ? (
-          <div className="pointer-events-auto flex items-center gap-1 rounded-lg bg-zinc-900/85 p-1 backdrop-blur-md">
+          <div className="pointer-events-auto flex items-center gap-1 rounded-lg border border-white/10 bg-zinc-900/90 p-1 backdrop-blur-md">
             {(
               [
                 ['all', 'Toutes'],
@@ -247,7 +265,7 @@ export function FeedScreen({
                 key={value}
                 type="button"
                 onClick={() => setPlatformFilter(value)}
-                className={`whitespace-nowrap rounded-md px-3 py-1 text-xs font-semibold transition ${
+                className={`whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition ${
                   platformFilter === value
                     ? 'bg-white text-black'
                     : 'text-zinc-300 hover:text-white'
@@ -260,15 +278,15 @@ export function FeedScreen({
         ) : null}
       </header>
 
-      {/* Desktop TikTok Web vertical navigation arrows */}
+      {/* Desktop TikTok Web vertical navigation arrows anchored inside feed stage */}
       {visibleItems.length > 1 ? (
-        <div className="hidden lg:flex lg:flex-col lg:gap-3 lg:fixed lg:right-6 lg:top-1/2 lg:z-30 lg:-translate-y-1/2">
+        <div className="hidden lg:absolute lg:right-5 lg:top-1/2 lg:z-30 lg:flex lg:-translate-y-1/2 lg:flex-col lg:gap-3">
           <button
             type="button"
             disabled={activeIndex <= 0}
             onClick={() => scrollToIndex(activeIndex - 1)}
             aria-label="Vidéo précédente"
-            className="flex h-11 w-11 items-center justify-center rounded-full bg-zinc-900/90 text-white transition hover:bg-zinc-800 disabled:opacity-30"
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-zinc-900/90 text-white ring-1 ring-white/10 transition hover:bg-zinc-800 disabled:opacity-30"
           >
             <ChevronUpIcon className="h-5 w-5" />
           </button>
@@ -277,7 +295,7 @@ export function FeedScreen({
             disabled={activeIndex >= visibleItems.length - 1}
             onClick={() => scrollToIndex(activeIndex + 1)}
             aria-label="Vidéo suivante"
-            className="flex h-11 w-11 items-center justify-center rounded-full bg-zinc-900/90 text-white transition hover:bg-zinc-800 disabled:opacity-30"
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-zinc-900/90 text-white ring-1 ring-white/10 transition hover:bg-zinc-800 disabled:opacity-30"
           >
             <ChevronDownIcon className="h-5 w-5" />
           </button>
@@ -285,30 +303,40 @@ export function FeedScreen({
       ) : null}
 
       {loading ? (
-        <div className="flex h-full items-center justify-center text-sm text-zinc-400">
-          Chargement du flux…
+        <div className="flex h-full flex-col items-center justify-center gap-3 text-sm text-zinc-400">
+          <img
+            src="./icon-192.png"
+            alt=""
+            className="h-10 w-10 rounded-xl object-cover opacity-80"
+          />
+          <span>Chargement du flux…</span>
         </div>
       ) : error ? (
         <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
-          <p className="max-w-md text-sm text-[#FE2C55]">{error}</p>
+          <p className="max-w-sm break-words text-sm text-[#FE2C55]">{error}</p>
           <button
             type="button"
             onClick={onRefresh}
-            className="min-h-[44px] rounded-lg bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-zinc-800"
+            className="min-h-[44px] rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white ring-1 ring-white/10 transition hover:bg-zinc-800"
           >
             Réessayer
           </button>
         </div>
       ) : visibleItems.length === 0 ? (
         <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
-          <h1 className="text-xl font-bold text-white">
+          <img
+            src="./icon-192.png"
+            alt="VideoFeed"
+            className="h-16 w-16 rounded-2xl object-cover shadow-lg ring-1 ring-white/10"
+          />
+          <h1 className="text-xl font-bold tracking-tight text-white">
             {feedMode === 'following'
               ? 'Aucun favori pour le moment'
               : searchQuery.trim() || platformFilter !== 'all'
                 ? 'Aucun résultat'
                 : 'Votre flux est vide'}
           </h1>
-          <p className="max-w-sm text-sm leading-relaxed text-zinc-400">
+          <p className="max-w-xs text-sm leading-relaxed text-zinc-400">
             {feedMode === 'following'
               ? 'Appuyez sur le cœur dans l’onglet Pour toi pour retrouver vos vidéos favorites ici.'
               : searchQuery.trim() || platformFilter !== 'all'
@@ -322,7 +350,7 @@ export function FeedScreen({
             <button
               type="button"
               onClick={onOpenAddModal}
-              className="mt-1 inline-flex min-h-[48px] items-center gap-2 rounded-lg bg-[#FE2C55] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#e5264c]"
+              className="mt-1 inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-[#FE2C55] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#e5264c] active:scale-[0.98]"
             >
               <PlusIcon className="h-4 w-4" />
               <span>Ajouter une vidéo</span>
@@ -336,7 +364,7 @@ export function FeedScreen({
                 setSearchQuery('');
                 setPlatformFilter('all');
               }}
-              className="mt-1 min-h-[44px] rounded-lg bg-white px-5 py-2.5 text-sm font-semibold text-black transition hover:bg-zinc-200"
+              className="mt-1 min-h-[44px] rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-black transition hover:bg-zinc-200"
             >
               Explorer Pour toi
             </button>
@@ -346,10 +374,10 @@ export function FeedScreen({
         <div
           ref={containerRef}
           onScroll={handleScroll}
-          className="feed-snap h-full w-full overflow-y-auto bg-black"
+          className="feed-snap h-full w-full overflow-x-hidden overflow-y-auto bg-black"
         >
           {visibleItems.map((item, idx) => (
-            <div key={item.id} className="h-full w-full">
+            <div key={item.id} className="h-full w-full overflow-hidden">
               <VideoCard
                 item={item}
                 isActive={idx === activeIndex}
