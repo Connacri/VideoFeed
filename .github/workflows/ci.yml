@@ -54,6 +54,29 @@ jobs:
         run: npm run typecheck
       - name: Run mobile unit tests
         run: npm test -- --runInBand
+      - name: Set up Java and Android SDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+      - name: Generate React Native Android host
+        working-directory: .
+        run: |
+          npx --yes @react-native-community/cli@20 init VideoFeedNative \
+            --version 0.81.0 \
+            --directory "$RUNNER_TEMP/VideoFeedNative" \
+            --package-name com.connacri.videofeed \
+            --skip-install
+          cp -R "$RUNNER_TEMP/VideoFeedNative/android" apps/android/android
+          cp "$RUNNER_TEMP/VideoFeedNative/app.json" apps/android/app.json
+      - name: Build native Android debug APK
+        working-directory: apps/android/android
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug --no-daemon
 
   database:
     runs-on: ubuntu-latest
