@@ -1,7 +1,8 @@
 import React, {useEffect, useState} from 'react';
-import {ActivityIndicator, Text, View} from 'react-native';
+import {ActivityIndicator, Image, StatusBar, Text, View} from 'react-native';
 import {NavigationContainer} from '@react-navigation/native';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
+import {SafeAreaProvider} from 'react-native-safe-area-context';
 import type {Session} from '@supabase/supabase-js';
 import {supabase} from './src/lib/supabase';
 import {FeedScreen} from './src/screens/FeedScreen';
@@ -9,6 +10,7 @@ import {HistoryScreen} from './src/screens/HistoryScreen';
 import {FavoritesScreen} from './src/screens/FavoritesScreen';
 import {LoginScreen} from './src/screens/LoginScreen';
 import {ProfileScreen} from './src/screens/ProfileScreen';
+import {NativeTabIcon} from './src/components/NativeTabIcon';
 
 const Tab = createBottomTabNavigator();
 
@@ -40,32 +42,67 @@ export default function App() {
 
   if (authLoading) {
     return (
-      <View style={{flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#000'}}>
-        <ActivityIndicator color="#FE2C55" />
-        <Text style={{color: '#aaa', marginTop: 12}}>Initialisation de VideoFeed…</Text>
-      </View>
+      <SafeAreaProvider>
+        <StatusBar barStyle="light-content" backgroundColor="#050507" />
+        <View style={{
+          flex: 1, alignItems: 'center', justifyContent: 'center',
+          backgroundColor: '#050507', gap: 14,
+        }}>
+          <View style={{
+            width: 62, height: 62, borderRadius: 20,
+            backgroundColor: '#111116', borderWidth: 1, borderColor: '#292932',
+            alignItems: 'center', justifyContent: 'center',
+          }}>
+            <Image source={require('./resources/icon.png')} style={{width: 50, height: 50, borderRadius: 14}} resizeMode="cover" />
+          </View>
+          <ActivityIndicator color="#22D3EE" size="small" />
+          <Text style={{color: '#9A9AA5', fontSize: 13, fontWeight: '600'}}>
+            Initialisation de VideoFeed…
+          </Text>
+        </View>
+      </SafeAreaProvider>
     );
   }
 
   return (
-    <NavigationContainer>
-      <Tab.Navigator screenOptions={{
-        headerShown: false,
-        tabBarStyle: {backgroundColor: '#090909', borderTopColor: '#242424'},
-        tabBarActiveTintColor: '#FE2C55',
-        tabBarInactiveTintColor: '#888',
-      }}>
-        <Tab.Screen name="Flux" component={FeedScreen} />
-        <Tab.Screen name="Historique">
-          {() => session ? <HistoryScreen /> : <LoginScreen />}
-        </Tab.Screen>
-        <Tab.Screen name="Favoris">
-          {() => session ? <FavoritesScreen /> : <LoginScreen />}
-        </Tab.Screen>
-        <Tab.Screen name="Profil">
-          {() => session ? <ProfileScreen session={session} /> : <LoginScreen />}
-        </Tab.Screen>
-      </Tab.Navigator>
-    </NavigationContainer>
+    <SafeAreaProvider>
+      <StatusBar barStyle="light-content" backgroundColor="#050507" />
+      <NavigationContainer>
+        <Tab.Navigator
+          screenOptions={({route}) => ({
+            headerShown: false,
+            tabBarIcon: ({focused, color}) => (
+              <NativeTabIcon routeName={route.name} focused={focused} color={color} />
+            ),
+            tabBarStyle: {
+              backgroundColor: '#08080D',
+              borderTopColor: 'rgba(255,255,255,0.10)',
+              borderTopWidth: 1,
+              paddingTop: 5,
+            },
+            tabBarActiveTintColor: '#FFFFFF',
+            tabBarInactiveTintColor: '#858591',
+            tabBarLabelStyle: {
+              fontSize: 10,
+              fontWeight: '600',
+              marginTop: 1,
+              marginBottom: 2,
+            },
+            tabBarIconStyle: {marginTop: 1},
+            tabBarHideOnKeyboard: true,
+          })}>
+          <Tab.Screen name="Flux" component={FeedScreen} options={{title: 'Pour toi'}} />
+          <Tab.Screen name="Historique">
+            {() => session ? <HistoryScreen /> : <LoginScreen />}
+          </Tab.Screen>
+          <Tab.Screen name="Favoris">
+            {() => session ? <FavoritesScreen /> : <LoginScreen />}
+          </Tab.Screen>
+          <Tab.Screen name="Profil">
+            {() => session ? <ProfileScreen session={session} /> : <LoginScreen />}
+          </Tab.Screen>
+        </Tab.Navigator>
+      </NavigationContainer>
+    </SafeAreaProvider>
   );
 }

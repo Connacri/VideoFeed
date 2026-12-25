@@ -1,4 +1,4 @@
-import {readFile, writeFile} from 'node:fs/promises';
+import {copyFile, mkdir, readFile, writeFile} from 'node:fs/promises';
 
 const buildFile = new URL('../apps/android/android/app/build.gradle', import.meta.url);
 let source = await readFile(buildFile, 'utf8');
@@ -86,3 +86,41 @@ if (!source.includes('versionName "' + versionName + '"')) {
 }
 
 await writeFile(buildFile, source, 'utf8');
+
+
+// Apply the supplied VideoFeed launcher mark to the generated React Native host.
+// The Android Gradle project is generated in CI, so launcher resources are copied
+// after template generation and before assembleRelease.
+const launcherIcon = new URL('../apps/android/resources/icon.png', import.meta.url);
+const androidRes = new URL('../apps/android/android/app/src/main/res/', import.meta.url);
+for (const density of ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) {
+  const mipmap = new URL('mipmap-' + density + '/', androidRes);
+  await mkdir(mipmap, {recursive: true});
+  await copyFile(launcherIcon, new URL('ic_launcher.png', mipmap));
+  await copyFile(launcherIcon, new URL('ic_launcher_round.png', mipmap));
+}
+
+const drawableNodpi = new URL('drawable-nodpi/', androidRes);
+await mkdir(drawableNodpi, {recursive: true});
+await copyFile(launcherIcon, new URL('videofeed_icon_foreground.png', drawableNodpi));
+
+const values = new URL('values/', androidRes);
+await mkdir(values, {recursive: true});
+await writeFile(
+  new URL('videofeed_icon_background.xml', values),
+  '<resources><color name="videofeed_icon_background">#000000</color></resources>\n',
+  'utf8',
+);
+
+const adaptiveDir = new URL('mipmap-anydpi-v26/', androidRes);
+await mkdir(adaptiveDir, {recursive: true});
+const adaptiveIcon = [
+  '<?xml version="1.0" encoding="utf-8"?>',
+  '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">',
+  '    <background android:drawable="@color/videofeed_icon_background" />',
+  '    <foreground android:drawable="@drawable/videofeed_icon_foreground" />',
+  '</adaptive-icon>',
+  '',
+].join('\n');
+await writeFile(new URL('ic_launcher.xml', adaptiveDir), adaptiveIcon, 'utf8');
+await writeFile(new URL('ic_launcher_round.xml', adaptiveDir), adaptiveIcon, 'utf8');
