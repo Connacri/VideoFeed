@@ -77,6 +77,34 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew :app:assembleDebug --no-daemon
+      - name: Configure test release signing
+        working-directory: .
+        env:
+          APP_VERSION: "0.1.0"
+          APP_VERSION_CODE: "1"
+          ANDROID_KEYSTORE_PASSWORD: android
+          ANDROID_KEY_ALIAS: ci-release
+          ANDROID_KEY_PASSWORD: android
+        run: |
+          keytool -genkeypair -v \\
+            -keystore "$GITHUB_WORKSPACE/apps/android/android/app/release.keystore" \\
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" \\
+            -keypass "$ANDROID_KEY_PASSWORD" \\
+            -alias "$ANDROID_KEY_ALIAS" \\
+            -keyalg RSA -keysize 2048 -validity 10000 \\
+            -dname "CN=VideoFeed CI"
+          node scripts/configure-react-native-android.mjs
+      - name: Build signed Android release APK
+        working-directory: apps/android/android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: android
+          ANDROID_KEY_ALIAS: ci-release
+          ANDROID_KEY_PASSWORD: android
+        run: ./gradlew :app:assembleRelease --no-daemon
+      - name: Remove test signing key
+        if: always()
+        working-directory: .
+        run: rm -f apps/android/android/app/release.keystore
 
   database:
     runs-on: ubuntu-latest
