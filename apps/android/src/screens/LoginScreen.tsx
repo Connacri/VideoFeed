@@ -1,6 +1,6 @@
 import React, {useState} from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable,
+  ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable,
   ScrollView, Text, TextInput, View,
 } from 'react-native';
 import {supabase} from '../lib/supabase';
@@ -58,7 +58,7 @@ export function LoginScreen() {
           <View style={{alignItems: 'center', marginBottom: 16}}>
             <View style={{width: 56, height: 56, borderRadius: 18, backgroundColor: '#fff',
               alignItems: 'center', justifyContent: 'center'}}>
-              <Text style={{fontSize: 28, color: '#000'}}>▶</Text>
+              <Image source={require('../../resources/icon.png')} style={{width: 50, height: 50, borderRadius: 14}} resizeMode="cover" />
             </View>
             <Text style={{color: '#fff', fontSize: 25, fontWeight: '800', marginTop: 18}}>
               {mode === 'login' ? 'Connexion à VideoFeed' : 'Créer un compte'}
