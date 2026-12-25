@@ -81,7 +81,7 @@ export function LoginScreen() {
             style={{minHeight: 52, borderRadius: 10, borderWidth: 1, borderColor: '#333',
               backgroundColor: '#111', color: '#fff', paddingHorizontal: 16}} />
           {error ? <Text accessibilityRole="alert" style={{color: '#FE2C55'}}>{error}</Text> : null}
-          {notice ? <Text accessibilityRole="status" style={{color: '#25F4EE'}}>{notice}</Text> : null}
+          {notice ? <Text style={{color: '#25F4EE'}}>{notice}</Text> : null}
           <Pressable accessibilityRole="button" disabled={loading} onPress={() => void submit()}
             style={{minHeight: 52, borderRadius: 10, backgroundColor: '#FE2C55',
               alignItems: 'center', justifyContent: 'center', opacity: loading ? 0.65 : 1}}>
