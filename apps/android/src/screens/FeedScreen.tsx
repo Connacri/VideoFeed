@@ -50,13 +50,20 @@ export function FeedScreen() {
   }, [refresh]);
 
   useEffect(() => {
-    const subscription = AppState.addEventListener('change', setAppState);
+    const subscription = AppState.addEventListener('change', nextState => {
+      setAppState(nextState);
+      if (nextState !== 'active') setActiveItemId(null);
+    });
     return () => subscription.remove();
   }, []);
 
   useFocusEffect(useCallback(() => {
     setScreenFocused(true);
-    return () => setScreenFocused(false);
+    return () => {
+      // Unmount the WebView immediately on tab/screen blur.
+      setActiveItemId(null);
+      setScreenFocused(false);
+    };
   }, []));
 
   const handleViewportLayout = useCallback((event: LayoutChangeEvent) => {
@@ -174,7 +181,11 @@ export function FeedScreen() {
           })}
           viewabilityConfig={VIEWABILITY_CONFIG}
           onViewableItemsChanged={onViewableItemsChanged}
+          onScrollBeginDrag={() => setActiveItemId(null)}
+          onMomentumScrollBegin={() => setActiveItemId(null)}
           onMomentumScrollEnd={handleMomentumEnd}
+          removeClippedSubviews
+
           windowSize={3}
           initialNumToRender={1}
           maxToRenderPerBatch={2}
