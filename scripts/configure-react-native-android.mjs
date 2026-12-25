@@ -130,7 +130,7 @@ await writeFile(new URL('ic_launcher_round.xml', adaptiveDir), adaptiveIcon, 'ut
 // React Native Android host. The project is generated in CI before this script runs.
 const manifestFile = new URL('../apps/android/android/app/src/main/AndroidManifest.xml', import.meta.url);
 let manifest = await readFile(manifestFile, 'utf8');
-const activityPattern = /<activity\\b(?=[^>]*android:name=["'][^"']*MainActivity["'])[^>]*>/s;
+const activityPattern = /<activity\b(?=[^>]*android:name=["'][^"']*MainActivity["'])[^>]*>/s;
 const activityMatch = manifest.match(activityPattern);
 if (!activityMatch) throw new Error('RN Android manifest: MainActivity declaration not found.');
 if (!manifest.includes('android:scheme="videofeed"')) {
@@ -149,7 +149,7 @@ if (!manifest.includes('android:scheme="videofeed"')) {
     '                <category android:name="android.intent.category.BROWSABLE" />',
     '                <data android:scheme="videofeed" android:host="auth" android:pathPrefix="/callback" />',
     '            </intent-filter>',
-  ].join('\\n');
-  manifest = manifest.slice(0, activityEnd) + callbackFilter + '\\n        ' + manifest.slice(activityEnd);
+  ].join('\n');
+  manifest = manifest.slice(0, activityEnd) + callbackFilter + '\n        ' + manifest.slice(activityEnd);
   await writeFile(manifestFile, manifest, 'utf8');
 }
